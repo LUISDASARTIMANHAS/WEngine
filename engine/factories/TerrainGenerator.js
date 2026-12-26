@@ -116,6 +116,20 @@ function fbm2D(x, z, seed, scale) {
 }
 
 /**
+ * Ruído 3D leve para cavar cavernas subterrâneas naturais.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} seed
+ * @returns {number} Valor em [0, 1]
+ */
+function caveNoise3D(x, y, z, seed) {
+  const a = valueNoise2D(x * 0.22 + y * 0.17, z * 0.22 - y * 0.13, seed + 313);
+  const b = valueNoise2D(x * 0.19 - z * 0.15, y * 0.28, seed + 701);
+  return (a + b) * 0.5;
+}
+
+/**
  * Cria 4 paredes invisíveis estáticas e um piso no limite inferior (-272) do terreno 3D.
  * @param {import("../core/Scene.js").Scene} scene
  * @param {object} bounds
@@ -265,6 +279,8 @@ function generateTerrain3D(factory, scene, options = {}) {
     origin = { x: 0, y: 0, z: 0 },
     worldBounds = true,
     boundThickness = Math.max(blockSize, 16),
+    caves = true,
+    caveThreshold = 0.68,
   } = options;
 
   const columnsX = Math.max(1, Math.floor(mapX / blockSize));
@@ -312,26 +328,58 @@ function generateTerrain3D(factory, scene, options = {}) {
       scene.addEntity(surfaceBlock);
       created.push(surfaceBlock);
 
-      // Camada de terra/rocha visível abaixo da superfície em desníveis
-      const minNeighbor = Math.min(
-        gx > 0 ? heights[gx - 1][gz] : zHeight,
-        gx < columnsX - 1 ? heights[gx + 1][gz] : zHeight,
-        gz > 0 ? heights[gx][gz - 1] : zHeight,
-        gz < columnsZ - 1 ? heights[gx][gz + 1] : zHeight
-      );
+      // Subsolo maciço até -272 com cavernas naturais (faixas verticais mescladas)
+      const surfaceBottom = zHeight - blockSize;
+      if (surfaceBottom > HEIGHTMAP_MIN) {
+        let spanBottom = null;
+        let spanType = null;
+        let spanIndex = 0;
 
-      for (let subTop = zHeight - blockSize; subTop >= minNeighbor; subTop -= blockSize) {
-        const subType = zHeight >= rockLevel && subTop >= rockLevel - blockSize ? "rocha" : "terra";
-        const subBlock = factory.create(subType, {
-          name: `Terrain_${subType}_${gx}_${subTop}_${gz}`,
-          x: wx,
-          y: baseY + subTop - blockSize / 2,
-          z: wz,
-          size: blockSize,
-          isStatic: true,
-        });
-        scene.addEntity(subBlock);
-        created.push(subBlock);
+        const flushSpan = (spanTop) => {
+          if (spanBottom === null || spanTop <= spanBottom) return;
+          const spanHeight = spanTop - spanBottom;
+          const subBlock = factory.create(spanType, {
+            name: `Terrain_${spanType}_${gx}_${spanIndex++}_${gz}`,
+            x: wx,
+            y: baseY + spanBottom + spanHeight / 2,
+            z: wz,
+            width: blockSize,
+            height: spanHeight,
+            depth: blockSize,
+            isStatic: true,
+          });
+          scene.addEntity(subBlock);
+          created.push(subBlock);
+          spanBottom = null;
+          spanType = null;
+        };
+
+        for (let sliceBottom = HEIGHTMAP_MIN, gy = 0; sliceBottom < surfaceBottom; sliceBottom += blockSize, gy++) {
+          const sliceTop = Math.min(surfaceBottom, sliceBottom + blockSize);
+          const isBedrock = sliceBottom <= HEIGHTMAP_MIN + blockSize;
+          const isNearSurface = sliceTop >= surfaceBottom - blockSize;
+          const isCave = caves && !isBedrock && !isNearSurface && caveNoise3D(gx, gy, gz, seed) > caveThreshold;
+
+          if (isCave) {
+            flushSpan(sliceBottom);
+            continue;
+          }
+
+          const sliceType = sliceBottom < -64 || (zHeight >= rockLevel && sliceTop >= rockLevel - blockSize)
+            ? "rocha"
+            : "terra";
+
+          if (spanBottom === null) {
+            spanBottom = sliceBottom;
+            spanType = sliceType;
+          } else if (spanType !== sliceType) {
+            flushSpan(sliceBottom);
+            spanBottom = sliceBottom;
+            spanType = sliceType;
+          }
+        }
+
+        flushSpan(surfaceBottom);
       }
 
       // Oceano (0 até -272)
@@ -376,6 +424,24 @@ function generateTerrain3D(factory, scene, options = {}) {
     const minY = baseY + HEIGHTMAP_MIN;
     const maxY = baseY + HEIGHTMAP_MAX + blockSize * 2;
 
+    const centerGx = Math.min(columnsX - 1, Math.max(0, Math.floor(columnsX / 2)));
+    const centerGz = Math.min(columnsZ - 1, Math.max(0, Math.floor(columnsZ / 2)));
+    const centerSurfaceY = baseY + Math.max(HEIGHTMAP_SEA_LEVEL, heights[centerGx][centerGz]);
+
+    scene.worldBounds = {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      minZ,
+      maxZ,
+      respawn: {
+        x: origin.x ?? 0,
+        y: centerSurfaceY + 2,
+        z: origin.z ?? 0,
+      },
+    };
+
     created.push(
       ...createTerrainBounds3D(scene, {
         minX,
@@ -411,6 +477,8 @@ function generateTerrain2D(factory, scene, options = {}) {
     origin = { x: 0, y: Math.round(mapY / 2) },
     worldBounds = true,
     boundThickness = Math.max(blockSize, 64),
+    caves = true,
+    caveThreshold = 0.68,
   } = options;
 
   const columns = Math.max(1, Math.floor(mapX / blockSize));
@@ -443,18 +511,52 @@ function generateTerrain2D(factory, scene, options = {}) {
     scene.addEntity(surfaceBlock);
     created.push(surfaceBlock);
 
-    for (let row = 1; row <= subsurfaceRows; row++) {
-      const subType = zHeight >= rockLevel && row === 1 ? "rocha" : "terra";
-      const subBlock = factory.create(subType, {
-        name: `Terrain2D_${subType}_${gx}_${row}`,
+    // Subsolo maciço 2D até -272 com cavernas naturais
+    const maxBottomY = baseY - HEIGHTMAP_MIN;
+    let spanTopY = null;
+    let spanType = null;
+    let spanIndex = 0;
+
+    const flushSpan2D = (endY) => {
+      if (spanTopY === null || endY <= spanTopY) return;
+      const spanHeight = endY - spanTopY;
+      const subBlock = factory.create(spanType, {
+        name: `Terrain2D_${spanType}_${gx}_${spanIndex++}`,
         x: wx,
-        y: topY + row * blockSize,
-        size: blockSize,
+        y: spanTopY,
+        width: blockSize,
+        height: spanHeight,
         isStatic: true,
       });
       scene.addEntity(subBlock);
       created.push(subBlock);
+      spanTopY = null;
+      spanType = null;
+    };
+
+    for (let sliceY = topY + blockSize, gy = 1; sliceY < maxBottomY; sliceY += blockSize, gy++) {
+      const sliceEndY = Math.min(maxBottomY, sliceY + blockSize);
+      const isBedrock = sliceEndY >= maxBottomY - blockSize;
+      const isNearSurface = gy <= subsurfaceRows;
+      const isCave = caves && !isBedrock && !isNearSurface && caveNoise3D(gx, gy, 0, seed) > caveThreshold;
+
+      if (isCave) {
+        flushSpan2D(sliceY);
+        continue;
+      }
+
+      const sliceType = sliceY > baseY + 64 || (zHeight >= rockLevel && gy === 1) ? "rocha" : "terra";
+      if (spanTopY === null) {
+        spanTopY = sliceY;
+        spanType = sliceType;
+      } else if (spanType !== sliceType) {
+        flushSpan2D(sliceY);
+        spanTopY = sliceY;
+        spanType = sliceType;
+      }
     }
+
+    flushSpan2D(maxBottomY);
 
     if (zHeight < HEIGHTMAP_SEA_LEVEL) {
       const waterHeight = HEIGHTMAP_SEA_LEVEL - zHeight;
@@ -491,6 +593,17 @@ function generateTerrain2D(factory, scene, options = {}) {
     const maxX = startX + mapX;
     const minY = Math.min(baseY - HEIGHTMAP_MAX, baseY - Math.round(mapY / 2));
     const maxY = Math.max(baseY - HEIGHTMAP_MIN + subsurfaceRows * blockSize, baseY + Math.round(mapY / 2));
+
+    scene.worldBounds = {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      respawn: {
+        x: startX + Math.round(mapX / 2),
+        y: baseY - HEIGHTMAP_LAND_LEVEL - blockSize,
+      },
+    };
 
     created.push(
       ...createTerrainBounds2D(scene, {

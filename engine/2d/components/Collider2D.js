@@ -20,6 +20,9 @@ export class Collider2D extends Component {
       this.shape = widthOrIsStatic.shape ?? "aabb";
       this.isStatic = widthOrIsStatic.isStatic ?? false;
       this.isTrigger = widthOrIsStatic.isTrigger ?? false;
+      this.immovable = widthOrIsStatic.immovable ?? false;
+      this.mass = widthOrIsStatic.mass ?? null;
+      this.pushResistance = widthOrIsStatic.pushResistance ?? null;
       this.restitution = widthOrIsStatic.restitution ?? 0.2;
       this.friction = widthOrIsStatic.friction ?? 0.2;
     } else if (typeof widthOrIsStatic === "boolean") {
@@ -29,6 +32,9 @@ export class Collider2D extends Component {
       this.shape = "aabb";
       this.isStatic = widthOrIsStatic;
       this.isTrigger = false;
+      this.immovable = false;
+      this.mass = null;
+      this.pushResistance = null;
       this.restitution = 0.2;
       this.friction = 0.2;
     } else {
@@ -38,6 +44,9 @@ export class Collider2D extends Component {
       this.shape = "aabb";
       this.isStatic = isStatic;
       this.isTrigger = false;
+      this.immovable = false;
+      this.mass = null;
+      this.pushResistance = null;
       this.restitution = 0.2;
       this.friction = 0.2;
     }

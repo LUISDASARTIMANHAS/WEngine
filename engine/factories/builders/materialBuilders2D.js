@@ -43,7 +43,7 @@ export function buildMaterialEntity2D(presetName, options = {}) {
   if (usePhysics && !isStatic) {
     const area = Math.max(1, (width * height) / 2304);
     entity.add(new Velocity2D({
-      mass: material.density * area,
+      mass: material.density * area * 40,
       drag,
       useGravity,
     }));

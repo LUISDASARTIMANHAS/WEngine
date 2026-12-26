@@ -72,7 +72,7 @@ export class PhysicsSystem3D {
     if (!transform || !collider || !velocity) return;
 
     // Obter bounds da entidade
-    const bounds = collider.getBounds(transform);
+    let bounds = collider.getBounds(transform);
 
     // Verificar colisão com cada entidade estática
     for (const otherEntity of entities) {
@@ -102,8 +102,9 @@ export class PhysicsSystem3D {
           continue;
         }
 
-        // Resolver colisão sólida
+        // Resolver colisão sólida e atualizar bounds para as próximas checagens
         this.resolveCollision(entity, otherEntity, bounds, otherBounds, velocity, otherMaterial);
+        bounds = collider.getBounds(transform);
       }
     }
   }
@@ -119,10 +120,12 @@ export class PhysicsSystem3D {
 
     if (submersionRatio <= 0) return;
 
-    const buoyancyAccel = (material.buoyancy || 12.5) * submersionRatio;
+    // Empuxo suave proporcional à submersão e resistência dependente de deltaTime
+    const buoyancyAccel = (material.buoyancy || 10.5) * submersionRatio;
     velocity.velocity.y += buoyancyAccel * deltaTime;
 
-    const dragFactor = Math.max(0, 1 - (material.fluidDrag || 0.1) * submersionRatio);
+    const dragRate = (material.fluidDrag || 0.12) * 18 * submersionRatio;
+    const dragFactor = Math.max(0, 1 - Math.min(0.9, dragRate * deltaTime));
     velocity.velocity.x *= dragFactor;
     velocity.velocity.y *= dragFactor;
     velocity.velocity.z *= dragFactor;

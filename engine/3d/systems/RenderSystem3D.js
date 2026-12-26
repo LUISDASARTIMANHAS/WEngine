@@ -399,7 +399,13 @@ export class RenderSystem3D {
       }
     }
 
-    // 2. Renderiza Malhas 3D
+    // 2. Renderiza Malhas 3D (Chunks do terreno + entidades)
+    if (scene.terrain && typeof scene.terrain.getRenderItems === "function") {
+      for (const item of scene.terrain.getRenderItems()) {
+        this.#drawMeshItem(gl, item.mesh, item.transform, item.material);
+      }
+    }
+
     for (const entity of scene.entities) {
       if (!entity.active || entity.destroyed) continue;
 
@@ -409,77 +415,7 @@ export class RenderSystem3D {
 
       if (!transform || !mesh) continue;
 
-      const modelMatrix = transform.getModelMatrix();
-      gl.uniformMatrix4fv(this.locations.uModelMatrix, false, modelMatrix.elements);
-
-      const e = modelMatrix.elements;
-      const normalMat = new Float32Array([
-        e[0], e[1], e[2],
-        e[4], e[5], e[6],
-        e[8], e[9], e[10],
-      ]);
-      gl.uniformMatrix3fv(this.locations.uNormalMatrix, false, normalMat);
-
-      // Material
-      const color = material ? material.color : mesh.color;
-      const specular = material ? material.specular : [0.5, 0.5, 0.5];
-      const shininess = material ? material.shininess : 32.0;
-
-      gl.uniform4fv(this.locations.uColor, color);
-      gl.uniform3fv(this.locations.uSpecularColor, specular);
-      gl.uniform1f(this.locations.uShininess, shininess);
-
-      // Textura
-      let useTex = false;
-      if (material && material.useTexture && material.texture) {
-        const tex = this.getOrCreateTexture(material.texture);
-        if (tex) {
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          gl.uniform1i(this.locations.uSampler, 0);
-          useTex = true;
-        }
-      }
-      gl.uniform1i(this.locations.uUseTexture, useTex ? 1 : 0);
-
-      const shouldDisableCull = material && material.doubleSided;
-      const wasCullEnabled = gl.isEnabled(gl.CULL_FACE);
-      if (shouldDisableCull) {
-        gl.disable(gl.CULL_FACE);
-      }
-
-      const buffers = this.getOrCreateBuffers(mesh);
-
-      // VBO
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vbo);
-      gl.enableVertexAttribArray(this.locations.aPosition);
-      gl.vertexAttribPointer(this.locations.aPosition, 3, gl.FLOAT, false, 0, 0);
-
-      // Normais
-      if (buffers.nbo && this.locations.aNormal !== -1) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nbo);
-        gl.enableVertexAttribArray(this.locations.aNormal);
-        gl.vertexAttribPointer(this.locations.aNormal, 3, gl.FLOAT, false, 0, 0);
-      }
-
-      // UVs
-      if (buffers.uvbo && this.locations.aTexCoord !== -1) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvbo);
-        gl.enableVertexAttribArray(this.locations.aTexCoord);
-        gl.vertexAttribPointer(this.locations.aTexCoord, 2, gl.FLOAT, false, 0, 0);
-      }
-
-      // Desenha
-      if (buffers.ibo) {
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.ibo);
-        gl.drawElements(gl.TRIANGLES, buffers.indexCount, gl.UNSIGNED_SHORT, 0);
-      } else {
-        gl.drawArrays(gl.TRIANGLES, 0, buffers.vertexCount);
-      }
-
-      if (shouldDisableCull && wasCullEnabled) {
-        gl.enable(gl.CULL_FACE);
-      }
+      this.#drawMeshItem(gl, mesh, transform, material);
     }
 
     // 3. Renderiza Sistemas de Partículas 3D
@@ -526,6 +462,78 @@ export class RenderSystem3D {
       gl.vertexAttribPointer(this.particleLocations.aSize, 1, gl.FLOAT, false, 0, 0);
 
       gl.drawArrays(gl.POINTS, 0, pCount);
+    }
+  }
+
+  /**
+   * Renderiza uma malha 3D individual (usado por entidades e chunks de terreno).
+   * @private
+   */
+  #drawMeshItem(gl, mesh, transform, material) {
+    const modelMatrix = transform.getModelMatrix();
+    gl.uniformMatrix4fv(this.locations.uModelMatrix, false, modelMatrix.elements);
+
+    const e = modelMatrix.elements;
+    const normalMat = new Float32Array([
+      e[0], e[1], e[2],
+      e[4], e[5], e[6],
+      e[8], e[9], e[10],
+    ]);
+    gl.uniformMatrix3fv(this.locations.uNormalMatrix, false, normalMat);
+
+    const color = material ? material.color : mesh.color;
+    const specular = material ? material.specular : [0.5, 0.5, 0.5];
+    const shininess = material ? material.shininess : 32.0;
+
+    gl.uniform4fv(this.locations.uColor, color);
+    gl.uniform3fv(this.locations.uSpecularColor, specular);
+    gl.uniform1f(this.locations.uShininess, shininess);
+
+    let useTex = false;
+    if (material && material.useTexture && material.texture) {
+      const tex = this.getOrCreateTexture(material.texture);
+      if (tex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform1i(this.locations.uSampler, 0);
+        useTex = true;
+      }
+    }
+    gl.uniform1i(this.locations.uUseTexture, useTex ? 1 : 0);
+
+    const shouldDisableCull = material && material.doubleSided;
+    const wasCullEnabled = gl.isEnabled(gl.CULL_FACE);
+    if (shouldDisableCull) {
+      gl.disable(gl.CULL_FACE);
+    }
+
+    const buffers = this.getOrCreateBuffers(mesh);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vbo);
+    gl.enableVertexAttribArray(this.locations.aPosition);
+    gl.vertexAttribPointer(this.locations.aPosition, 3, gl.FLOAT, false, 0, 0);
+
+    if (buffers.nbo && this.locations.aNormal !== -1) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nbo);
+      gl.enableVertexAttribArray(this.locations.aNormal);
+      gl.vertexAttribPointer(this.locations.aNormal, 3, gl.FLOAT, false, 0, 0);
+    }
+
+    if (buffers.uvbo && this.locations.aTexCoord !== -1) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvbo);
+      gl.enableVertexAttribArray(this.locations.aTexCoord);
+      gl.vertexAttribPointer(this.locations.aTexCoord, 2, gl.FLOAT, false, 0, 0);
+    }
+
+    if (buffers.ibo) {
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.ibo);
+      gl.drawElements(gl.TRIANGLES, buffers.indexCount, gl.UNSIGNED_SHORT, 0);
+    } else {
+      gl.drawArrays(gl.TRIANGLES, 0, buffers.vertexCount);
+    }
+
+    if (shouldDisableCull && wasCullEnabled) {
+      gl.enable(gl.CULL_FACE);
     }
   }
 }

@@ -1,6 +1,7 @@
 import { Transform2D } from "../components/Transform2D.js";
 import { Collider2D } from "../components/Collider2D.js";
 import { Velocity2D } from "../components/Velocity2D.js";
+import { Material2D } from "../components/Material2D.js";
 
 /**
  * Sistema de colisão 2D com suporte a AABB, Círculo, corpos dinâmicos/estáticos,
@@ -205,64 +206,98 @@ export class CollisionSystem2D {
   }
 
   /**
-   * Separa entidades e aplica resposta de velocidade/restituição.
+   * Separa entidades proporcionalmente ao peso/massa e aplica resposta física.
    * @private
    */
   #separateWithPhysics(entityA, entityB, transformA, transformB, colliderA, colliderB, manifold) {
     const { nx, ny, penetration } = manifold;
-
-    if (!colliderA.isStatic && colliderB.isStatic) {
-      transformA.x += nx * penetration;
-      transformA.y += ny * penetration;
-    } else if (colliderA.isStatic && !colliderB.isStatic) {
-      transformB.x -= nx * penetration;
-      transformB.y -= ny * penetration;
-    } else {
-      const half = penetration / 2;
-      transformA.x += nx * half;
-      transformA.y += ny * half;
-      transformB.x -= nx * half;
-      transformB.y -= ny * half;
-    }
-
     const velA = entityA.getComponent(Velocity2D);
     const velB = entityB.getComponent(Velocity2D);
+    const matA = entityA.getComponent(Material2D);
+    const matB = entityB.getComponent(Material2D);
 
-    if (!velA && !velB) return;
+    const massInfoA = this.#getMassInfo(colliderA, velA, matA);
+    const massInfoB = this.#getMassInfo(colliderB, velB, matB);
 
-    const vAx = velA && !colliderA.isStatic ? velA.vx : 0;
-    const vAy = velA && !colliderA.isStatic ? velA.vy : 0;
-    const vBx = velB && !colliderB.isStatic ? velB.vx : 0;
-    const vBy = velB && !colliderB.isStatic ? velB.vy : 0;
+    let invMassA = massInfoA.invMass;
+    let invMassB = massInfoB.invMass;
+
+    const vAx = velA && invMassA > 0 ? velA.vx : 0;
+    const vAy = velA && invMassA > 0 ? velA.vy : 0;
+    const vBx = velB && invMassB > 0 ? velB.vx : 0;
+    const vBy = velB && invMassB > 0 ? velB.vy : 0;
 
     const rvx = vAx - vBx;
     const rvy = vAy - vBy;
     const velAlongNormal = rvx * nx + rvy * ny;
 
+    // Resistência pelo peso: objetos leves sem força suficiente não empurram blocos pesados
+    if (invMassA > 0 && invMassB > 0) {
+      const approachSpeed = Math.max(0, -velAlongNormal);
+      if (massInfoB.mass >= massInfoA.mass * 5) {
+        const pushForce = massInfoA.mass * Math.max(approachSpeed, 20);
+        const frictionB = velB?.friction ?? matB?.friction ?? colliderB.friction ?? 0.5;
+        const requiredForce = massInfoB.mass * (colliderB.pushResistance ?? (0.5 + frictionB)) * 20;
+        if (pushForce < requiredForce) {
+          invMassB = 0;
+        }
+      } else if (massInfoA.mass >= massInfoB.mass * 5) {
+        const pushForce = massInfoB.mass * Math.max(approachSpeed, 20);
+        const frictionA = velA?.friction ?? matA?.friction ?? colliderA.friction ?? 0.5;
+        const requiredForce = massInfoA.mass * (colliderA.pushResistance ?? (0.5 + frictionA)) * 20;
+        if (pushForce < requiredForce) {
+          invMassA = 0;
+        }
+      }
+    }
+
+    const invMassSum = invMassA + invMassB;
+    if (invMassSum === 0) return;
+
+    const ratioA = invMassA / invMassSum;
+    const ratioB = invMassB / invMassSum;
+
+    transformA.x += nx * penetration * ratioA;
+    transformA.y += ny * penetration * ratioA;
+    transformB.x -= nx * penetration * ratioB;
+    transformB.y -= ny * penetration * ratioB;
+
+    if (!velA && !velB) return;
     if (velAlongNormal > 0) return;
 
     const restitution = Math.min(
-      velA?.restitution ?? colliderA.restitution ?? 0,
-      velB?.restitution ?? colliderB.restitution ?? 0
+      velA?.restitution ?? matA?.restitution ?? colliderA.restitution ?? 0,
+      velB?.restitution ?? matB?.restitution ?? colliderB.restitution ?? 0
     );
-
-    const invMassA = !colliderA.isStatic ? 1 / (velA?.mass ?? 1) : 0;
-    const invMassB = !colliderB.isStatic ? 1 / (velB?.mass ?? 1) : 0;
-    const invMassSum = invMassA + invMassB;
-    if (invMassSum === 0) return;
 
     const impulseMag = (-(1 + restitution) * velAlongNormal) / invMassSum;
     const impulseX = impulseMag * nx;
     const impulseY = impulseMag * ny;
 
-    if (velA && !colliderA.isStatic) {
+    if (velA && invMassA > 0) {
       velA.vx += impulseX * invMassA;
       velA.vy += impulseY * invMassA;
     }
-    if (velB && !colliderB.isStatic) {
+    if (velB && invMassB > 0) {
       velB.vx -= impulseX * invMassB;
       velB.vy -= impulseY * invMassB;
     }
+  }
+
+  /**
+   * Calcula massa e massa inversa efetiva da entidade.
+   * @private
+   */
+  #getMassInfo(collider, velocity, material) {
+    if (collider.isStatic || collider.immovable) {
+      return { mass: Infinity, invMass: 0 };
+    }
+    const rawMass = velocity?.mass ?? collider.mass ?? material?.density ?? 1;
+    const mass = Math.max(rawMass, 0.01);
+    if (!Number.isFinite(mass) || mass >= 500) {
+      return { mass, invMass: 0 };
+    }
+    return { mass, invMass: 1 / mass };
   }
 }
 

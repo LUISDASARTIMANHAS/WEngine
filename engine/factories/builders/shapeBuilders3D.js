@@ -25,13 +25,17 @@ function buildShape3D(defaultName, meshFactory, options = {}) {
     color = [0.3, 0.65, 0.95, 1.0],
     isStatic = false,
     isTrigger = false,
+    immovable = false,
     hasCollider = true,
     usePhysics = !isStatic,
-    mass = 1.5,
-    drag = 0.12,
+    mass = null,
+    drag = 0.22,
     useGravity = true,
     materialOverrides = {},
   } = options;
+
+  const volume = Math.max(0.5, width * height * depth);
+  const resolvedMass = mass ?? Math.max(25, volume * 15);
 
   const entity = new Entity(name);
   entity.add(new Transform3D(x, y, z));
@@ -39,11 +43,11 @@ function buildShape3D(defaultName, meshFactory, options = {}) {
   entity.add(new Material3D({ specular: [0.8, 0.8, 0.8], shininess: 48, ...materialOverrides }));
 
   if (hasCollider) {
-    entity.add(new Collider3D({ width, height, depth, isStatic, isTrigger }));
+    entity.add(new Collider3D({ width, height, depth, isStatic, isTrigger, immovable, mass: resolvedMass }));
   }
 
   if (usePhysics && !isStatic) {
-    entity.add(new Velocity3D({ mass, drag, useGravity }));
+    entity.add(new Velocity3D({ mass: resolvedMass, drag, useGravity }));
   }
 
   return entity;

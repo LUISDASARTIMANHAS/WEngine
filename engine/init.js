@@ -57,6 +57,14 @@ import {
   buildEnemyAI3D,
   registerDefaultActorBuilders3D,
 } from "./factories/builders/actorBuilders3D.js";
+import {
+  buildBullet2D,
+  registerDefaultProjectileBuilders2D,
+} from "./factories/builders/projectileBuilders2D.js";
+import {
+  buildBullet3D,
+  registerDefaultProjectileBuilders3D,
+} from "./factories/builders/projectileBuilders3D.js";
 import { CleanupSystem } from "./systems/CleanupSystem.js";
 import { NetworkClientSystem } from "./network/NetworkClientSystem.js";
 import { NetworkIdentity } from "./network/NetworkIdentity.js";
@@ -66,6 +74,10 @@ import { StateMachine } from "./ai/StateMachine.js";
 import { Tag } from "./components/Tag.js";
 import { Lifetime } from "./components/Lifetime.js";
 import { Script } from "./components/Script.js";
+import { Health } from "./components/Health.js";
+import { Team } from "./components/Team.js";
+import { Projectile } from "./components/Projectile.js";
+import { Weapon } from "./components/Weapon.js";
 import { Time } from "./utils/Time.js";
 import { Logger } from "./utils/Logger.js";
 
@@ -127,6 +139,10 @@ export {
   buildEnemy3D,
   buildEnemyAI3D,
   registerDefaultActorBuilders3D,
+  buildBullet2D,
+  registerDefaultProjectileBuilders2D,
+  buildBullet3D,
+  registerDefaultProjectileBuilders3D,
   CleanupSystem,
   NetworkClientSystem,
   NetworkIdentity,
@@ -134,6 +150,10 @@ export {
   Tag,
   Lifetime,
   Script,
+  Health,
+  Team,
+  Projectile,
+  Weapon,
   Time,
   Logger,
   Engine2D,

@@ -78,7 +78,7 @@ export function buildMaterialEntity3D(presetName, options = {}) {
   if (usePhysics && !isStatic) {
     const volume = Math.max(0.1, width * height * depth);
     entity.add(new Velocity3D({
-      mass: material.density * volume,
+      mass: material.density * volume * 40,
       drag,
       useGravity,
     }));

@@ -24,14 +24,15 @@ function buildShape2D(defaultName, spriteShape, colliderShape, options = {}) {
     strokeColor = null,
     isStatic = false,
     isTrigger = false,
+    immovable = false,
     hasCollider = true,
     usePhysics = !isStatic,
-    mass = 1,
-    drag = 0.08,
+    mass = 50,
+    drag = 0.12,
     useGravity = false,
     gravityScale = 400,
     restitution = 0.25,
-    friction = 0.2,
+    friction = 0.6,
   } = options;
 
   const entity = new Entity(name);
@@ -47,6 +48,8 @@ function buildShape2D(defaultName, spriteShape, colliderShape, options = {}) {
         shape: colliderShape,
         isStatic,
         isTrigger,
+        immovable,
+        mass,
         restitution,
         friction,
       })

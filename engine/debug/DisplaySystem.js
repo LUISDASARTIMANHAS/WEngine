@@ -163,7 +163,7 @@ export class DisplaySystem {
   }
 
   /**
-   * Extrai velocidade do alvo, se possuir Velocity2D ou Velocity3D.
+   * Extrai velocidade por dimensão do alvo (X, Y e Z no 3D; X e Y no 2D), se possuir Velocity2D ou Velocity3D.
    * @param {import("../core/Engine.js").Engine} engine
    * @param {import("../core/Entity.js").Entity|null} target
    * @returns {string|null}
@@ -174,16 +174,15 @@ export class DisplaySystem {
     if (engine.mode === "3d") {
       const vel = target.getComponent?.(Velocity3D);
       if (vel?.velocity) {
-        const speed = Math.hypot(vel.velocity.x, vel.velocity.y, vel.velocity.z);
-        return `Vel: ${speed.toFixed(1)}`;
+        const { x, y, z } = vel.velocity;
+        return `Vel | X: ${x.toFixed(1)}  Y: ${y.toFixed(1)}  Z: ${z.toFixed(1)}`;
       }
       return null;
     }
 
     const vel = target.getComponent?.(Velocity2D);
     if (vel) {
-      const speed = Math.hypot(vel.vx, vel.vy);
-      return `Vel: ${speed.toFixed(1)}`;
+      return `Vel | X: ${vel.vx.toFixed(1)}  Y: ${vel.vy.toFixed(1)}`;
     }
     return null;
   }
@@ -233,15 +232,15 @@ export class DisplaySystem {
     const sysParts = [`FPS: ${fps}`, `Entidades: ${entitiesCount}`];
 
     const velocityText = this.#formatVelocity(engine, target);
-    if (velocityText) sysParts.push(velocityText);
-
     const statsParts = [];
     const healthText = this.#formatHealth(target);
     if (healthText) statsParts.push(healthText);
     const damageText = this.#formatDamage(target);
     if (damageText) statsParts.push(damageText);
 
-    const lines = [coordLine, sysParts.join(" | ")];
+    const lines = [coordLine];
+    if (velocityText) lines.push(velocityText);
+    lines.push(sysParts.join(" | "));
     if (statsParts.length > 0) {
       lines.push(statsParts.join(" | "));
     }

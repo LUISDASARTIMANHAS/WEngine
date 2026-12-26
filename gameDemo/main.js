@@ -1,7 +1,6 @@
 import { initEngine, Transform } from "../engine/init.js";
 import { TestScene } from "./scenes/TestScene.js";
 import { Health } from "./components/Health.js";
-import { DamageSystem } from "./systems/DamageSystem.js";
 import { MinimapSystem } from "./systems/MinimapSystem.js";
 import { registerDemoBuilders } from "./registerDemoBuilders.js";
 
@@ -24,7 +23,6 @@ engine.logger.disableCategory("entity");
 engine.logger.disableCategory("factory");
 engine.logger.disableCategory("scene");
 engine.logger.disableCategory("cleanup");
-engine.registerSystem(new DamageSystem());
 engine.registerSystem(
   new MinimapSystem(minimapCanvas, {
     worldWidth: scene.mapWidth,

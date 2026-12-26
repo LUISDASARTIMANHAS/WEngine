@@ -2,10 +2,12 @@ import { Camera2D } from "../2d/core/Camera2D.js";
 import { RenderSystem2D } from "../2d/systems/RenderSystem2D.js";
 import { PhysicsSystem2D } from "../2d/systems/PhysicsSystem2D.js";
 import { CollisionSystem2D } from "../2d/systems/CollisionSystem2D.js";
+import { ProjectileSystem2D } from "../2d/systems/ProjectileSystem2D.js";
 import { Camera3D } from "../3d/core/Camera3D.js";
 import { RenderSystem3D } from "../3d/systems/RenderSystem3D.js";
 import { CollisionSystem3D } from "../3d/systems/CollisionSystem3D.js";
 import { PhysicsSystem3D } from "../3d/systems/PhysicsSystem3D.js";
+import { ProjectileSystem3D } from "../3d/systems/ProjectileSystem3D.js";
 import { CleanupSystem } from "../systems/CleanupSystem.js";
 import { Time } from "../utils/Time.js";
 import { Logger } from "../utils/Logger.js";
@@ -16,9 +18,16 @@ import { registerDefaultShapeBuilders2D } from "../factories/builders/shapeBuild
 import { registerDefaultShapeBuilders3D } from "../factories/builders/shapeBuilders3D.js";
 import { registerDefaultActorBuilders2D } from "../factories/builders/actorBuilders2D.js";
 import { registerDefaultActorBuilders3D } from "../factories/builders/actorBuilders3D.js";
+import { registerDefaultProjectileBuilders2D } from "../factories/builders/projectileBuilders2D.js";
+import { registerDefaultProjectileBuilders3D } from "../factories/builders/projectileBuilders3D.js";
 import { generateTerrain } from "../factories/TerrainGenerator.js";
 import { ErrorDisplaySystem } from "../debug/ErrorDisplaySystem.js";
 import { DisplaySystem } from "../debug/DisplaySystem.js";
+import { Tag } from "../components/Tag.js";
+import { Transform2D } from "../2d/components/Transform2D.js";
+import { Velocity2D } from "../2d/components/Velocity2D.js";
+import { Transform3D } from "../3d/components/Transform3D.js";
+import { Velocity3D } from "../3d/components/Velocity3D.js";
 
 /**
  * Núcleo principal da engine.
@@ -137,6 +146,12 @@ export class Engine {
     this.physicsSystem3D = new PhysicsSystem3D();
 
     /**
+     * Sistemas nativos de projéteis/balas 2D e 3D.
+     */
+    this.projectileSystem2D = new ProjectileSystem2D();
+    this.projectileSystem3D = new ProjectileSystem3D();
+
+    /**
      * Sistema de limpeza.
      * @type {CleanupSystem}
      */
@@ -152,6 +167,8 @@ export class Engine {
     registerDefaultActorBuilders2D(this.entityFactory, this.mode === "2d");
     registerDefaultShapeBuilders3D(this.entityFactory, this.mode === "3d");
     registerDefaultActorBuilders3D(this.entityFactory, this.mode === "3d");
+    registerDefaultProjectileBuilders2D(this.entityFactory, this.mode !== "3d");
+    registerDefaultProjectileBuilders3D(this.entityFactory, this.mode === "3d");
     registerDefaultMaterialBuilders2D(this.entityFactory, this.mode !== "3d");
 
     /**
@@ -309,10 +326,14 @@ export class Engine {
     const collisionStart = performance.now();
     if (this.mode === "3d") {
       this.collisionSystem3D.resolve(this.currentScene);
+      this.projectileSystem3D.update(this.currentScene, deltaTime);
     } else {
       this.collisionSystem.resolve(this.currentScene);
+      this.projectileSystem2D.update(this.currentScene, deltaTime);
     }
     const collisionEnd = performance.now();
+
+    this.#enforceWorldBounds(this.currentScene);
 
     const customSystemsStart = performance.now();
     for (const system of this.customSystems) {
@@ -426,6 +447,86 @@ export class Engine {
    */
   setLogLevelEnabled(level, enabled) {
     this.logger.setLevelEnabled(level, enabled);
+  }
+
+  /**
+   * Garante que o player não permaneça fora dos limites do mapa; se sair, retorna ao marco 0,0 do mapa.
+   * @param {import("./Scene.js").Scene} scene
+   * @private
+   */
+  #enforceWorldBounds(scene) {
+    const bounds = scene?.worldBounds;
+    if (!bounds || !bounds.respawn) return;
+
+    const candidates = new Set();
+    if (this.mode === "3d" && this.camera3D?.targetEntity) {
+      candidates.add(this.camera3D.targetEntity);
+    } else if (this.mode !== "3d" && this.camera?.target) {
+      candidates.add(this.camera.target);
+    }
+
+    for (const entity of scene.entities) {
+      if (!entity.active || entity.destroyed) continue;
+      const tag = entity.getComponent?.(Tag);
+      if (tag && tag.value === "player") {
+        candidates.add(entity);
+      }
+    }
+
+    const margin = 2;
+    for (const entity of candidates) {
+      if (this.mode === "3d") {
+        const tr = entity.getComponent?.(Transform3D);
+        if (!tr) continue;
+        const p = tr.position;
+        const outOfBounds =
+          p.x < bounds.minX - margin ||
+          p.x > bounds.maxX + margin ||
+          p.z < bounds.minZ - margin ||
+          p.z > bounds.maxZ + margin ||
+          p.y < bounds.minY - margin ||
+          p.y > bounds.maxY + margin;
+
+        if (outOfBounds) {
+          p.x = bounds.respawn.x;
+          p.y = bounds.respawn.y;
+          p.z = bounds.respawn.z;
+          const vel = entity.getComponent?.(Velocity3D);
+          if (vel?.velocity) {
+            vel.velocity.set(0, 0, 0);
+            vel.forces?.set(0, 0, 0);
+          }
+          this.logger.warn("engine", "Player fora do mapa 3D; reposicionado ao marco 0,0.", {
+            entity: entity.name,
+            respawn: bounds.respawn,
+          });
+        }
+      } else {
+        const tr = entity.getComponent?.(Transform2D);
+        if (!tr) continue;
+        const outOfBounds =
+          tr.x < bounds.minX - margin ||
+          tr.x > bounds.maxX + margin ||
+          tr.y < bounds.minY - margin ||
+          tr.y > bounds.maxY + margin;
+
+        if (outOfBounds) {
+          tr.x = bounds.respawn.x;
+          tr.y = bounds.respawn.y;
+          const vel = entity.getComponent?.(Velocity2D);
+          if (vel) {
+            vel.vx = 0;
+            vel.vy = 0;
+            vel.fx = 0;
+            vel.fy = 0;
+          }
+          this.logger.warn("engine", "Player fora do mapa 2D; reposicionado ao marco 0,0.", {
+            entity: entity.name,
+            respawn: bounds.respawn,
+          });
+        }
+      }
+    }
   }
 
   /**

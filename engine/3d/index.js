@@ -15,12 +15,14 @@ export { Skybox3D } from "./components/Skybox3D.js";
 export { RenderSystem3D } from "./systems/RenderSystem3D.js";
 export { PhysicsSystem3D } from "./systems/PhysicsSystem3D.js";
 export { CollisionSystem3D } from "./systems/CollisionSystem3D.js";
+export { ProjectileSystem3D } from "./systems/ProjectileSystem3D.js";
 
 export { Camera3D } from "./core/Camera3D.js";
 export { OrbitControls3D } from "./core/OrbitControls3D.js";
 export { Raycaster3D } from "./core/Raycaster3D.js";
 
 export { KeyboardMovement3D } from "./behaviours/KeyboardMovement3D.js";
+export { KeyboardShooter3D } from "./behaviours/KeyboardShooter3D.js";
 export { AIBehaviour3D } from "./behaviours/AIBehaviour3D.js";
 export { Rotator3D, Floating3D } from "./behaviours/Rotator3D.js";
 

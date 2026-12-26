@@ -25,6 +25,25 @@ export class RenderSystem2D {
   render(scene) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
 
+    if (scene.terrain && typeof scene.terrain.queryOverlappingBlocks === "function") {
+      const visibleBlocks = scene.terrain.queryOverlappingBlocks({
+        x: this.camera.x,
+        y: this.camera.y,
+        width: this.ctx.canvas.width,
+        height: this.ctx.canvas.height,
+      });
+
+      for (const block of visibleBlocks) {
+        this.ctx.fillStyle = scene.terrain.getColor(block.id);
+        this.ctx.fillRect(
+          block.bounds.x - this.camera.x,
+          block.bounds.y - this.camera.y,
+          block.bounds.width,
+          block.bounds.height
+        );
+      }
+    }
+
     for (const entity of scene.entities) {
       if (!entity.active || entity.destroyed) {
         continue;

@@ -1,4 +1,4 @@
-import { Scene, Entity, Transform3D, Mesh3D, Light3D, Material3D, Skybox3D, ParticleSystem3D, Rotator3D, Floating3D, Collider3D } from "../../engine/init.js";
+import { Scene, Entity, Transform3D, Mesh3D, Light3D, Material3D, Skybox3D, ParticleSystem3D, Rotator3D, Floating3D, Collider3D, Health, Team, Weapon, KeyboardShooter3D } from "../../engine/init.js";
 
 /**
  * Cena de Teste 3D WebGL para a WEngine demonstrando o novo ecossistema 3D.
@@ -157,28 +157,45 @@ export class TestScene3D extends Scene {
       z: spawnZ,
       color: [0.95, 0.25, 0.35, 1.0],
     });
+    player
+      .add(new Health(100))
+      .add(new Team("player"))
+      .add(new Weapon({ damage: 25, fireRate: 0.25, projectileSpeed: 36 }))
+      .add(new KeyboardShooter3D({ fireKeys: ["f", "keyf", "enter"] }));
     this.addEntity(player);
 
-    this.addEntity(factory.create("aliado3d", {
-      name: "Aliado3D_Padrao",
-      x: spawnX + 3,
-      y: spawnGroundY + 1.0,
-      z: spawnZ + 2,
-    }));
+    this.addEntity(
+      factory.create("aliado3d", {
+        name: "Aliado3D_Padrao",
+        x: spawnX + 3,
+        y: spawnGroundY + 1.0,
+        z: spawnZ + 2,
+      })
+        .add(new Health(80))
+        .add(new Team("player"))
+    );
 
-    this.addEntity(factory.create("inimigo3d", {
-      name: "Enemy3D_SemIA",
-      x: spawnX - 5,
-      y: spawnGroundY + 1.0,
-      z: spawnZ - 3,
-    }));
+    this.addEntity(
+      factory.create("inimigo3d", {
+        name: "Enemy3D_SemIA",
+        x: spawnX - 5,
+        y: spawnGroundY + 1.0,
+        z: spawnZ - 3,
+      })
+        .add(new Health(50))
+        .add(new Team("enemy"))
+    );
 
-    this.addEntity(factory.create("inimigo_ia3d", {
-      name: "Enemy3D_ComIA",
-      x: spawnX + 6,
-      y: spawnGroundY + 1.0,
-      z: spawnZ - 4,
-    }));
+    this.addEntity(
+      factory.create("inimigo_ia3d", {
+        name: "Enemy3D_ComIA",
+        x: spawnX + 6,
+        y: spawnGroundY + 1.0,
+        z: spawnZ - 4,
+      })
+        .add(new Health(60))
+        .add(new Team("enemy"))
+    );
 
     // 4.1 Amostra das 6 formas geométricas padrão 3D (com colisão e física)
     const standardShapes3D = [

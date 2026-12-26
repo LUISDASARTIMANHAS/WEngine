@@ -13,8 +13,25 @@ export class Collider3D extends Component {
    * @param {Vector3|number[]} [options.offset=[0,0,0]]
    * @param {boolean} [options.isStatic=false]
    * @param {boolean} [options.isTrigger=false] Se true, detecta sobreposição sem bloquear fisicamente (ex.: água)
+   * @param {boolean} [options.immovable=false] Se true, o corpo não pode ser empurrado por colisões
+   * @param {number|null} [options.mass=null] Massa explícita (opcional, usa Velocity3D.mass se omitido)
+   * @param {number|null} [options.pushResistance=null] Fator de resistência ao empurrão
+   * @param {number} [options.restitution=0.1] Coeficiente de restituição
+   * @param {number} [options.friction=0.5] Atrito de colisão
    */
-  constructor({ width = 1, height = 1, depth = 1, offset = [0, 0, 0], isStatic = false, isTrigger = false } = {}) {
+  constructor({
+    width = 1,
+    height = 1,
+    depth = 1,
+    offset = [0, 0, 0],
+    isStatic = false,
+    isTrigger = false,
+    immovable = false,
+    mass = null,
+    pushResistance = null,
+    restitution = 0.1,
+    friction = 0.5,
+  } = {}) {
     super();
 
     this.width = width;
@@ -29,6 +46,11 @@ export class Collider3D extends Component {
 
     this.isStatic = isStatic;
     this.isTrigger = isTrigger;
+    this.immovable = immovable;
+    this.mass = mass;
+    this.pushResistance = pushResistance;
+    this.restitution = restitution;
+    this.friction = friction;
   }
 
   /**
