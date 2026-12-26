@@ -1,5 +1,4 @@
-import { Component } from "../../engine/core/Component.js";
-import { Transform } from "../../engine/2d/components/Transform2D.js";
+import { Component, Transform } from "../../engine/init.js";
 
 /**
  * Componente de projétil.

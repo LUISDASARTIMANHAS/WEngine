@@ -1,4 +1,4 @@
-import { Component } from "../../engine/core/Component.js";
+import { Component } from "../../engine/init.js";
 
 /**
  * Componente de dano.

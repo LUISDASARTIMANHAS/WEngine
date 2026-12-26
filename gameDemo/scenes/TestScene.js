@@ -1,4 +1,4 @@
-import { Scene } from "../../engine/core/Scene.js";
+import { Scene } from "../../engine/init.js";
 
 /**
  * Cena de teste da engine 0.0.2

@@ -1,9 +1,5 @@
-import { Entity } from "../../engine/core/Entity.js";
-import { Transform } from "../../engine/2d/components/Transform2D.js";
-import { Sprite } from "../../engine/2d/components/Sprite.js";
-import { Collider } from "../../engine/2d/components/Collider2D.js";
+import { Entity, Transform, Sprite, Collider, Tag } from "../../engine/init.js";
 import { Team } from "../components/Team.js";
-import { Tag } from "../../engine/components/Tag.js";
 
 /**
  * Cria e configura uma parede.

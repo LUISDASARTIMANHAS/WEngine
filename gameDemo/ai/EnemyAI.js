@@ -1,5 +1,4 @@
-import { Script } from "../../engine/components/Script.js";
-import { Transform } from "../../engine/2d/components/Transform2D.js";
+import { Script, Transform } from "../../engine/init.js";
 import { Health } from "../components/Health.js";
 import { Weapon } from "../components/Weapon.js";
 

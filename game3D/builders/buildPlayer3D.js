@@ -1,8 +1,4 @@
-import { Entity } from "../../engine/core/Entity.js";
-import { Transform3D } from "../../engine/3d/components/Transform3D.js";
-import { Mesh3D } from "../../engine/3d/components/Mesh3D.js";
-import { Collider3D } from "../../engine/3d/components/Collider3D.js";
-import { KeyboardMovement3D } from "../../engine/3d/behaviours/KeyboardMovement3D.js";
+import { Entity, Transform3D, Mesh3D, Collider3D, KeyboardMovement3D } from "../../engine/init.js";
 
 /**
  * Constrói uma entidade de jogador 3D controlável.

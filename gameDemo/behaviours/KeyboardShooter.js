@@ -1,7 +1,5 @@
-import { Script } from "../../engine/components/Script.js";
+import { Script, InputSystem, KeyboardMovement } from "../../engine/init.js";
 import { Weapon } from "../components/Weapon.js";
-import { InputSystem } from "../../engine/input/InputSystem.js";
-import { KeyboardMovement } from "../../engine/2d/behaviours/KeyboardMovement2D.js";
 
 /**
  * Behaviour nativo da engine para disparo por teclado.

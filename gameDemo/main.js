@@ -1,11 +1,9 @@
-import { Engine, InputSystem, Engine2D } from "../engine/index.js";
+import { initEngine, Transform } from "../engine/init.js";
 import { TestScene } from "./scenes/TestScene.js";
 import { Health } from "./components/Health.js";
 import { DamageSystem } from "./systems/DamageSystem.js";
 import { MinimapSystem } from "./systems/MinimapSystem.js";
 import { registerDemoBuilders } from "./registerDemoBuilders.js";
-
-const { Transform } = Engine2D;
 
 const canvas = document.getElementById("gameCanvas");
 const debugFps = document.getElementById("debug-fps");
@@ -15,9 +13,7 @@ const debugPlayerY = document.getElementById("debug-player-y");
 const debugPlayerHp = document.getElementById("debug-player-hp");
 const minimapCanvas = document.getElementById("minimapCanvas");
 
-InputSystem.init();
-
-const engine = new Engine(canvas);
+const engine = initEngine(canvas);
 registerDemoBuilders(engine);
 
 const scene = new TestScene();

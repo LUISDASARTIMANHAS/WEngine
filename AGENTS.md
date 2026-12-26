@@ -12,7 +12,7 @@
 
 ## Key entry points
 
-- Unified engine exports: `engine/index.js` (exports core ECS, subsystems + `Engine2D` and `Engine3D` namespaces)
+- Single public API entry point: `engine/init.js` (exports `initEngine`, core ECS, subsystems, 2D/3D APIs, plus `Engine2D` and `Engine3D` namespaces; `engine/index.js` re-exports `init.js`)
 - 2D barrel exports: `engine/2d/index.js`
 - 3D barrel exports: `engine/3d/index.js`
 - Engine core & main loop: `engine/core/Engine.js`

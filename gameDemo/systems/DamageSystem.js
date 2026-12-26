@@ -1,5 +1,4 @@
-import { Transform } from "../../engine/2d/components/Transform2D.js";
-import { Collider } from "../../engine/2d/components/Collider2D.js";
+import { Transform, Collider } from "../../engine/init.js";
 import { Projectile } from "../components/Projectile.js";
 import { Damage } from "../components/Damage.js";
 import { Health } from "../components/Health.js";

@@ -1,15 +1,4 @@
-import { Scene, Entity } from "../../engine/index.js";
-import {
-  Transform3D,
-  Mesh3D,
-  Light3D,
-  Material3D,
-  Skybox3D,
-  ParticleSystem3D,
-  Rotator3D,
-  Floating3D,
-  Collider3D,
-} from "../../engine/3d/index.js";
+import { Scene, Entity, Transform3D, Mesh3D, Light3D, Material3D, Skybox3D, ParticleSystem3D, Rotator3D, Floating3D, Collider3D } from "../../engine/init.js";
 
 /**
  * Cena de Teste 3D WebGL para a WEngine demonstrando o novo ecossistema 3D.

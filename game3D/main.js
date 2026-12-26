@@ -1,10 +1,6 @@
-import { Engine, InputSystem } from "../engine/index.js";
-import { Raycaster3D, ParticleSystem3D, OrbitControls3D } from "../engine/3d/index.js";
+import { initEngine, InputSystem, Raycaster3D, ParticleSystem3D, OrbitControls3D } from "../engine/init.js";
 import { register3DBuilders } from "./register3DBuilders.js";
 import { TestScene3D } from "./scenes/TestScene3D.js";
-
-// Inicializa a escuta de entradas no teclado
-InputSystem.init();
 
 // Obtém o elemento canvas WebGL
 const canvas = document.getElementById("gameCanvas3D");
@@ -17,7 +13,7 @@ window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
 // Instancia a WEngine em Modo 3D WebGL Nativo!
-const engine = new Engine(canvas, {
+const engine = initEngine(canvas, {
   mode: "3d",
   fov: 60,
 });

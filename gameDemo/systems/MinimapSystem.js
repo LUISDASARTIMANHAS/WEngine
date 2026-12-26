@@ -1,6 +1,4 @@
-import { Transform } from "../../engine/2d/components/Transform2D.js";
-import { Tag } from "../../engine/components/Tag.js";
-import { Sprite } from "../../engine/2d/components/Sprite.js";
+import { Transform, Tag, Sprite } from "../../engine/init.js";
 
 /**
  * Sistema de minimapa.

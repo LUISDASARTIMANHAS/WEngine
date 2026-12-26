@@ -1,7 +1,4 @@
-import { Entity } from "../../engine/core/Entity.js";
-import { Transform3D } from "../../engine/3d/components/Transform3D.js";
-import { Light3D } from "../../engine/3d/components/Light3D.js";
-import { Vector3 } from "../../engine/math/Math3D.js";
+import { Entity, Transform3D, Light3D, Vector3 } from "../../engine/init.js";
 
 /**
  * Constrói uma fonte de luz 3D na cena.
