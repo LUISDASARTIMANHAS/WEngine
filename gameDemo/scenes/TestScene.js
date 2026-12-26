@@ -11,13 +11,13 @@ export class TestScene extends Scene {
      * Largura do mapa.
      * @type {number}
      */
-    this.mapWidth = 5000;
+    this.mapWidth = 1024;
 
     /**
      * Altura do mapa.
      * @type {number}
      */
-    this.mapHeight = 5000;
+    this.mapHeight = 272;
   }
 
   /**

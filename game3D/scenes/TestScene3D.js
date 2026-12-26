@@ -112,19 +112,19 @@ export class TestScene3D extends Scene {
     // 3.2 Terreno procedural automático de 1024x1024 usando os 6 materiais padrão
     // (parâmetros obrigatórios x, y >= 128; heightmap fixo em [-272, 0, 272])
     const terrainEntities = this.generateTerrain({
-      x: 1024,
-      y: 1024,
+      x: 512,
+      y: 512,
       blockSize: 32,
       noiseScale: 0.12,
       treeChance: 0.1,
       seed: 108,
-      origin: { x: 0, y: 0, z: -542 },
+      origin: { x: 0, y: 0, z: 0 },
     });
 
     // Encontra um bloco de terreno firme (>= 0, preferencialmente >= 16) próximo ao centro do mapa para spawn
-    let spawnX = 16;
-    let spawnZ = -526;
-    let spawnGroundY = -272;
+    let spawnX = 0;
+    let spawnZ = 0;
+    let spawnGroundY = 0;
     let bestScore = Infinity;
 
     for (const ent of terrainEntities) {
