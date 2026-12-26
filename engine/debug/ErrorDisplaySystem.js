@@ -40,6 +40,18 @@ export class ErrorDisplaySystem {
      */
     this.activeFilter = null;
 
+    /**
+     * Referência opcional ao Logger central para controle por categoria e nível.
+     * @type {import("../utils/Logger.js").Logger|null}
+     */
+    this.logger = null;
+
+    /**
+     * Indica se a barra de controle de categorias/níveis de log está visível.
+     * @type {boolean}
+     */
+    this.logControlsOpen = false;
+
     this.init();
   }
 
@@ -168,12 +180,43 @@ export class ErrorDisplaySystem {
     clearBtn.onmouseout = () => { clearBtn.style.background = "#ff4444"; };
     clearBtn.addEventListener("click", () => this.clearErrors());
 
+    // Botão de controle de logs por categoria/nível
+    const logsBtn = document.createElement("button");
+    logsBtn.id = "wengine-error-logs";
+    logsBtn.textContent = "Logs";
+    logsBtn.style.cssText = `
+      background: #444455;
+      color: #aaaaaa;
+      border: 1px solid #666677;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+      transition: all 0.2s;
+    `;
+    logsBtn.addEventListener("click", () => this.toggleLogControls(logsBtn));
+
+    controls.appendChild(logsBtn);
     controls.appendChild(filterBtn);
     controls.appendChild(expandBtn);
     controls.appendChild(clearBtn);
 
     header.appendChild(title);
     header.appendChild(controls);
+
+    // Barra de controle por nível e categoria de log
+    const logControlsBar = document.createElement("div");
+    logControlsBar.id = "wengine-log-controls";
+    logControlsBar.style.cssText = `
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid #333344;
+      background: rgba(20, 20, 28, 0.95);
+      font-size: 11px;
+    `;
 
     // Container de mensagens com scroll
     const messagesContainer = document.createElement("div");
@@ -207,6 +250,7 @@ export class ErrorDisplaySystem {
     `;
 
     this.errorPanel.appendChild(header);
+    this.errorPanel.appendChild(logControlsBar);
     this.errorPanel.appendChild(messagesContainer);
     this.errorPanel.appendChild(footer);
     document.body.appendChild(this.errorPanel);
@@ -237,13 +281,115 @@ export class ErrorDisplaySystem {
   }
 
   /**
+   * Associa o Logger central ao painel para controle visual por categoria e nível.
+   * @param {import("../utils/Logger.js").Logger} logger
+   * @returns {void}
+   */
+  setLogger(logger) {
+    this.logger = logger;
+    if (logger) {
+      logger.onConfigChange = () => {
+        this.renderLogControls();
+        this.renderErrors();
+      };
+    }
+    this.renderLogControls();
+  }
+
+  /**
+   * Alterna a visibilidade da barra de controle de logs.
+   * @param {HTMLButtonElement} button
+   * @returns {void}
+   */
+  toggleLogControls(button) {
+    this.logControlsOpen = !this.logControlsOpen;
+    const bar = document.getElementById("wengine-log-controls");
+    if (bar) {
+      bar.style.display = this.logControlsOpen ? "flex" : "none";
+    }
+    if (button) {
+      button.style.background = this.logControlsOpen ? "#3b5b4f" : "#444455";
+      button.style.color = this.logControlsOpen ? "#ffffff" : "#aaaaaa";
+    }
+    if (this.logControlsOpen) {
+      this.renderLogControls();
+    }
+  }
+
+  /**
+   * Renderiza os botões de controle de nível e categoria no painel.
+   * @private
+   */
+  renderLogControls() {
+    const bar = document.getElementById("wengine-log-controls");
+    if (!bar || !this.logger) return;
+
+    bar.innerHTML = "";
+
+    const levelsRow = document.createElement("div");
+    levelsRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
+    const levelsLabel = document.createElement("span");
+    levelsLabel.textContent = "Níveis:";
+    levelsLabel.style.color = "#cccccc";
+    levelsRow.appendChild(levelsLabel);
+
+    for (const level of ["info", "warn", "error", "debug"]) {
+      const enabled = this.logger.isLevelEnabled(level);
+      const chip = this.#createToggleChip(level, enabled, () => {
+        this.logger.setLevelEnabled(level, !this.logger.isLevelEnabled(level));
+      });
+      levelsRow.appendChild(chip);
+    }
+
+    const categoriesRow = document.createElement("div");
+    categoriesRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
+    const catLabel = document.createElement("span");
+    catLabel.textContent = "Categorias:";
+    catLabel.style.color = "#cccccc";
+    categoriesRow.appendChild(catLabel);
+
+    for (const category of this.logger.getCategories()) {
+      const enabled = this.logger.isCategoryEnabled(category);
+      const chip = this.#createToggleChip(category, enabled, () => {
+        this.logger.toggleCategory(category);
+      });
+      categoriesRow.appendChild(chip);
+    }
+
+    bar.appendChild(levelsRow);
+    bar.appendChild(categoriesRow);
+  }
+
+  /**
+   * @private
+   */
+  #createToggleChip(label, enabled, onClick) {
+    const btn = document.createElement("button");
+    btn.textContent = enabled ? `✓ ${label}` : `✕ ${label}`;
+    btn.style.cssText = `
+      background: ${enabled ? "#1f4d36" : "#3a2328"};
+      color: ${enabled ? "#86efac" : "#fca5a5"};
+      border: 1px solid ${enabled ? "#22c55e" : "#ef4444"};
+      padding: 2px 7px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 10px;
+      font-family: inherit;
+      text-decoration: ${enabled ? "none" : "line-through"};
+    `;
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  /**
    * Adiciona um erro ao painel.
    * @param {string} message - Mensagem de erro
    * @param {string} [source="Unknown"] - Origem do erro
    * @param {string} [stack=""] - Stack trace do erro
    * @param {string} [type="error"] - Tipo (error, warning, info, debug)
+   * @param {string|null} [category=null] - Categoria do logger (se aplicável)
    */
-  addError(message, source = "Unknown", stack = "", type = "error") {
+  addError(message, source = "Unknown", stack = "", type = "error", category = null) {
     const error = {
       id: this.errorIdCounter++,
       message,
@@ -251,6 +397,7 @@ export class ErrorDisplaySystem {
       stack,
       timestamp: Date.now(),
       type: type.toLowerCase(),
+      category,
     };
 
     this.errors.push(error);
@@ -269,6 +416,10 @@ export class ErrorDisplaySystem {
    */
   addLog(entry) {
     if (!entry || !entry.type || !entry.message) return;
+    if (this.logger && entry.category && !this.logger.isCategoryEnabled(entry.category)) {
+      return;
+    }
+
     const source = `logger:${entry.category || "unknown"}`;
     const stack = Array.isArray(entry.details)
       ? entry.details.map((d) => {
@@ -282,25 +433,7 @@ export class ErrorDisplaySystem {
         }).join(" ")
       : String(entry.details || "");
 
-    this.addError(entry.message, source, stack, entry.type);
-  }
-
-  /**
-   * Adiciona um log arbitrário ao painel.
-   * @param {{type:string,category:string,message:string,details:any[],timestamp:number}} entry
-   */
-  addLog(entry) {
-    const source = `logger:${entry.category}`;
-    const stack = entry.details?.map((d) => {
-      if (typeof d === "string") return d;
-      try {
-        return JSON.stringify(d);
-      } catch (e) {
-        return String(d);
-      }
-    }).join(" ");
-
-    this.addError(entry.message, source, stack, entry.type || "debug");
+    this.addError(entry.message, source, stack, entry.type || "debug", entry.category || null);
   }
 
   /**
@@ -331,12 +464,15 @@ export class ErrorDisplaySystem {
   }
 
   /**
-   * Retorna erros filtrados.
+   * Retorna erros filtrados por tipo e categoria habilitada no logger.
    * @private
    */
   getFilteredErrors() {
-    if (!this.activeFilter) return this.errors;
-    return this.errors.filter(e => e.type === this.activeFilter);
+    return this.errors.filter((e) => {
+      if (this.activeFilter && e.type !== this.activeFilter) return false;
+      if (this.logger && e.category && !this.logger.isCategoryEnabled(e.category)) return false;
+      return true;
+    });
   }
 
   /**

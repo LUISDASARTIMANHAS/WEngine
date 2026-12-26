@@ -1,5 +1,5 @@
 /**
- * Logger central da WEngine.
+ * Logger central da WEngine com controle granular por categoria e nível.
  */
 export class Logger {
   /**
@@ -25,11 +25,47 @@ export class Logger {
     this.prefix = options.prefix ?? "WEngine";
 
     /**
-     * Categorias permitidas.
-     * Se vazio, aceita todas.
+     * Categorias permitidas (whitelist).
+     * Se vazio, aceita todas exceto as presentes em `disabledCategories`.
      * @type {Set<string>}
      */
     this.allowedCategories = new Set(options.allowedCategories ?? []);
+
+    /**
+     * Categorias desativadas (blacklist).
+     * Tem prioridade sobre `allowedCategories`.
+     * @type {Set<string>}
+     */
+    this.disabledCategories = new Set(options.disabledCategories ?? []);
+
+    /**
+     * Controle por nível de log.
+     * @type {{info:boolean, warn:boolean, error:boolean, debug:boolean}}
+     */
+    this.levels = {
+      info: options.levels?.info ?? true,
+      warn: options.levels?.warn ?? true,
+      error: options.levels?.error ?? true,
+      debug: options.levels?.debug ?? true,
+    };
+
+    /**
+     * Categorias conhecidas registradas automaticamente ou pré-configuradas.
+     * @type {Set<string>}
+     */
+    this.knownCategories = new Set([
+      "engine",
+      "scene",
+      "entity",
+      "factory",
+      "collision",
+      "physics",
+      "input",
+      "ai",
+      "render",
+      ...(options.allowedCategories ?? []),
+      ...(options.disabledCategories ?? []),
+    ]);
 
     /**
      * Chaves de throttle.
@@ -42,6 +78,12 @@ export class Logger {
      * @type {(entry: object) => void|null}
      */
     this.onLog = null;
+
+    /**
+     * Callback opcional disparado quando uma nova categoria ou estado muda.
+     * @type {(() => void)|null}
+     */
+    this.onConfigChange = null;
   }
 
   /**
@@ -59,12 +101,27 @@ export class Logger {
   }
 
   /**
-   * Verifica se pode logar a categoria.
+   * Registra uma categoria na lista de categorias conhecidas.
    * @param {string} category
+   * @returns {void}
+   */
+  registerCategory(category) {
+    if (!category || this.knownCategories.has(category)) return;
+    this.knownCategories.add(category);
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Verifica se pode logar a categoria e o nível.
+   * @param {string} category
+   * @param {"info"|"warn"|"error"|"debug"|null} [level=null]
    * @returns {boolean}
    */
-  shouldLog(category) {
+  shouldLog(category, level = null) {
+    this.registerCategory(category);
     if (!this.enabled) return false;
+    if (level && !this.isLevelEnabled(level)) return false;
+    if (this.disabledCategories.has(category)) return false;
     if (this.allowedCategories.size === 0) return true;
     return this.allowedCategories.has(category);
   }
@@ -87,7 +144,7 @@ export class Logger {
    * @returns {void}
    */
   info(category, message, ...details) {
-    if (!this.shouldLog(category)) return;
+    if (!this.shouldLog(category, "info")) return;
     console.info(this.formatPrefix("info", category), message, ...details);
     this.emitLog({
       type: "info",
@@ -106,7 +163,7 @@ export class Logger {
    * @returns {void}
    */
   warn(category, message, ...details) {
-    if (!this.shouldLog(category)) return;
+    if (!this.shouldLog(category, "warn")) return;
     console.warn(this.formatPrefix("warn", category), message, ...details);
     this.emitLog({
       type: "warning",
@@ -125,7 +182,7 @@ export class Logger {
    * @returns {void}
    */
   error(category, message, ...details) {
-    if (!this.shouldLog(category)) return;
+    if (!this.shouldLog(category, "error")) return;
     console.error(this.formatPrefix("error", category), message, ...details);
     this.emitLog({
       type: "error",
@@ -145,7 +202,7 @@ export class Logger {
    */
   debug(category, message, ...details) {
     if (!this.debugEnabled) return;
-    if (!this.shouldLog(category)) return;
+    if (!this.shouldLog(category, "debug")) return;
     console.debug(this.formatPrefix("debug", category), message, ...details);
     this.emitLog({
       type: "debug",
@@ -167,7 +224,7 @@ export class Logger {
    */
   debugThrottle(key, intervalMs, category, message, ...details) {
     if (!this.debugEnabled) return;
-    if (!this.shouldLog(category)) return;
+    if (!this.shouldLog(category, "debug")) return;
 
     const now = performance.now();
     const lastTime = this.throttleMap.get(key) ?? 0;
@@ -188,38 +245,163 @@ export class Logger {
   }
 
   /**
-   * Ativa ou desativa o logger.
+   * Ativa ou desativa o logger globalmente.
    * @param {boolean} enabled
    * @returns {void}
    */
   setEnabled(enabled) {
-    this.enabled = enabled;
+    this.enabled = Boolean(enabled);
+    this.onConfigChange?.();
   }
 
   /**
-   * Ativa ou desativa debug.
+   * Ativa ou desativa logs de debug.
    * @param {boolean} enabled
    * @returns {void}
    */
   setDebugEnabled(enabled) {
-    this.debugEnabled = enabled;
+    this.debugEnabled = Boolean(enabled);
+    this.levels.debug = this.debugEnabled;
+    this.onConfigChange?.();
   }
 
   /**
-   * Define as categorias permitidas.
+   * Ativa ou desativa um nível específico de log (`info`, `warn`, `error`, `debug`).
+   * @param {"info"|"warn"|"error"|"debug"} level
+   * @param {boolean} enabled
+   * @returns {void}
+   */
+  setLevelEnabled(level, enabled) {
+    if (!(level in this.levels)) return;
+    this.levels[level] = Boolean(enabled);
+    if (level === "debug") {
+      this.debugEnabled = Boolean(enabled);
+    }
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Verifica se um nível está habilitado.
+   * @param {"info"|"warn"|"error"|"debug"} level
+   * @returns {boolean}
+   */
+  isLevelEnabled(level) {
+    if (level === "debug" && !this.debugEnabled) return false;
+    return this.levels[level] ?? true;
+  }
+
+  /**
+   * Desativa uma categoria específica (ex: `"collision"`).
+   * @param {string} category
+   * @returns {void}
+   */
+  disableCategory(category) {
+    this.registerCategory(category);
+    this.disabledCategories.add(category);
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Reativa uma categoria específica.
+   * @param {string} category
+   * @returns {void}
+   */
+  enableCategory(category) {
+    this.registerCategory(category);
+    this.disabledCategories.delete(category);
+    if (this.allowedCategories.size > 0) {
+      this.allowedCategories.add(category);
+    }
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Define explicitamente se uma categoria está ativa.
+   * @param {string} category
+   * @param {boolean} enabled
+   * @returns {void}
+   */
+  setCategoryEnabled(category, enabled) {
+    if (enabled) {
+      this.enableCategory(category);
+    } else {
+      this.disableCategory(category);
+    }
+  }
+
+  /**
+   * Alterna o estado ativo/inativo de uma categoria.
+   * @param {string} category
+   * @returns {boolean} Novo estado da categoria
+   */
+  toggleCategory(category) {
+    const next = !this.isCategoryEnabled(category);
+    this.setCategoryEnabled(category, next);
+    return next;
+  }
+
+  /**
+   * Verifica se uma categoria está ativa.
+   * @param {string} category
+   * @returns {boolean}
+   */
+  isCategoryEnabled(category) {
+    if (!this.enabled) return false;
+    if (this.disabledCategories.has(category)) return false;
+    if (this.allowedCategories.size > 0 && !this.allowedCategories.has(category)) return false;
+    return true;
+  }
+
+  /**
+   * Define a lista de categorias desativadas (blacklist).
+   * @param {string[]} categories
+   * @returns {void}
+   */
+  setDisabledCategories(categories) {
+    this.disabledCategories = new Set(categories);
+    for (const c of categories) this.registerCategory(c);
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Define as categorias permitidas (whitelist).
    * @param {string[]} categories
    * @returns {void}
    */
   setAllowedCategories(categories) {
     this.allowedCategories = new Set(categories);
+    for (const c of categories) this.registerCategory(c);
+    this.onConfigChange?.();
   }
 
   /**
-   * Limpa filtro de categorias.
+   * Limpa os filtros de categorias (whitelist e blacklist).
    * @returns {void}
    */
   clearCategories() {
     this.allowedCategories.clear();
+    this.disabledCategories.clear();
+    this.onConfigChange?.();
+  }
+
+  /**
+   * Retorna todas as categorias conhecidas em ordem alfabética.
+   * @returns {string[]}
+   */
+  getCategories() {
+    return Array.from(this.knownCategories).sort();
+  }
+
+  /**
+   * Retorna um mapa `{ categoria: boolean }` com o estado atual de cada categoria.
+   * @returns {Record<string, boolean>}
+   */
+  getCategoryStates() {
+    const result = {};
+    for (const category of this.getCategories()) {
+      result[category] = this.isCategoryEnabled(category);
+    }
+    return result;
   }
 }
 
@@ -229,4 +411,6 @@ export class Logger {
  * @property {boolean} [debugEnabled]
  * @property {string} [prefix]
  * @property {string[]} [allowedCategories]
+ * @property {string[]} [disabledCategories]
+ * @property {{info?:boolean, warn?:boolean, error?:boolean, debug?:boolean}} [levels]
  */

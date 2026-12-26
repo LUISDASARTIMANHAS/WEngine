@@ -2,7 +2,6 @@ import { Camera2D } from "../2d/core/Camera2D.js";
 import { RenderSystem2D } from "../2d/systems/RenderSystem2D.js";
 import { PhysicsSystem2D } from "../2d/systems/PhysicsSystem2D.js";
 import { CollisionSystem2D } from "../2d/systems/CollisionSystem2D.js";
-import { PhysicsSystem2D } from "../2d/systems/PhysicsSystem2D.js";
 import { Camera3D } from "../3d/core/Camera3D.js";
 import { RenderSystem3D } from "../3d/systems/RenderSystem3D.js";
 import { CollisionSystem3D } from "../3d/systems/CollisionSystem3D.js";
@@ -134,7 +133,6 @@ export class Engine {
      * Sistemas de física 2D e 3D.
      */
     this.physicsSystem2D = new PhysicsSystem2D();
-    this.physicsSystem2D = new PhysicsSystem2D();
     this.physicsSystem3D = new PhysicsSystem3D();
 
     /**
@@ -160,6 +158,7 @@ export class Engine {
      * @type {ErrorDisplaySystem}
      */
     this.errorDisplaySystem = new ErrorDisplaySystem();
+    this.errorDisplaySystem.setLogger(this.logger);
 
     this.logger.onLog = (entry) => {
       if (this.errorDisplaySystem) {
@@ -295,8 +294,6 @@ export class Engine {
       this.physicsSystem3D.update(this.currentScene, deltaTime);
     } else {
       this.physicsSystem2D.update(this.currentScene, deltaTime);
-    } else {
-      this.physicsSystem2D.update(this.currentScene, deltaTime);
     }
     const physicsEnd = performance.now();
 
@@ -399,5 +396,25 @@ export class Engine {
    */
   getErrorDisplaySystem() {
     return this.errorDisplaySystem;
+  }
+
+  /**
+   * Ativa ou desativa logs de uma categoria específica (ex: `"collision"`, `"entity"`, `"engine"`).
+   * @param {string} category
+   * @param {boolean} enabled
+   * @returns {void}
+   */
+  setLogCategoryEnabled(category, enabled) {
+    this.logger.setCategoryEnabled(category, enabled);
+  }
+
+  /**
+   * Ativa ou desativa logs de um nível específico (`"info"`, `"warn"`, `"error"`, `"debug"`).
+   * @param {"info"|"warn"|"error"|"debug"} level
+   * @param {boolean} enabled
+   * @returns {void}
+   */
+  setLogLevelEnabled(level, enabled) {
+    this.logger.setLevelEnabled(level, enabled);
   }
 }
