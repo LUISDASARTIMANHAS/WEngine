@@ -17,6 +17,12 @@ const engine = initEngine(canvas, {
   mode: "3d",
   fov: 60,
 });
+engine.logger.disableCategory("collision");
+engine.logger.disableCategory("engine");
+engine.logger.disableCategory("entity");
+engine.logger.disableCategory("factory");
+engine.logger.disableCategory("scene");
+engine.logger.disableCategory("cleanup");
 
 register3DBuilders(engine);
 

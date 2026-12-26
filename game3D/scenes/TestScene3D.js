@@ -16,7 +16,7 @@ export class TestScene3D extends Scene {
     skyboxEntity.add(new Skybox3D({
       topColor: [0.12, 0.18, 0.35, 1.0],
       bottomColor: [0.05, 0.05, 0.1, 1.0],
-      size: 300,
+      size: 3000,
     }));
     this.addEntity(skyboxEntity);
 
@@ -109,48 +109,75 @@ export class TestScene3D extends Scene {
       scene: this,
     }));
 
-    // 3.2 Terreno procedural automático usando os 6 materiais padrão
-    this.generateTerrain({
-      width: 10,
-      depth: 8,
-      blockSize: 2,
-      maxHeight: 4,
-      waterLevel: 2,
-      rockLevel: 4,
-      treeChance: 0.14,
+    // 3.2 Terreno procedural automático de 1024x1024 usando os 6 materiais padrão
+    // (parâmetros obrigatórios x, y >= 128; heightmap fixo em [-272, 0, 272])
+    const terrainEntities = this.generateTerrain({
+      x: 1024,
+      y: 1024,
+      blockSize: 32,
+      noiseScale: 0.12,
+      treeChance: 0.1,
       seed: 108,
-      origin: { x: 0, y: 0, z: -20 },
+      origin: { x: 0, y: 0, z: -542 },
     });
 
-    // 4. Jogador 3D, Aliado (com IA) e Inimigos (sem IA e com IA)
+    // Encontra um bloco de terreno firme (>= 0, preferencialmente >= 16) próximo ao centro do mapa para spawn
+    let spawnX = 16;
+    let spawnZ = -526;
+    let spawnGroundY = -272;
+    let bestScore = Infinity;
+
+    for (const ent of terrainEntities) {
+      if (!ent.name.startsWith("Terrain_grama_") && !ent.name.startsWith("Terrain_areia_") && !ent.name.startsWith("Terrain_rocha_")) {
+        continue;
+      }
+      const tr = ent.getComponent(Transform3D);
+      const col = ent.getComponent(Collider3D);
+      if (!tr || !col || col.isTrigger) continue;
+      const b = col.getBounds(tr);
+      if (b.max.y < 16) continue;
+      const dist = Math.hypot(tr.position.x - 0, tr.position.z - (-542));
+      if (dist < bestScore) {
+        bestScore = dist;
+        spawnX = tr.position.x;
+        spawnZ = tr.position.z;
+        spawnGroundY = b.max.y;
+      }
+    }
+
+    if (spawnGroundY === -272) {
+      spawnGroundY = 16;
+    }
+
+    // 4. Jogador 3D, Aliado (com IA) e Inimigos (sem IA e com IA) dentro do mapa
     const player = factory.create("player3d", {
       name: "Player3D",
-      x: 0,
-      y: 0.75,
-      z: 6,
+      x: spawnX,
+      y: spawnGroundY + 1.0,
+      z: spawnZ,
       color: [0.95, 0.25, 0.35, 1.0],
     });
     this.addEntity(player);
 
     this.addEntity(factory.create("aliado3d", {
       name: "Aliado3D_Padrao",
-      x: 2.5,
-      y: 0.75,
-      z: 7.5,
+      x: spawnX + 3,
+      y: spawnGroundY + 1.0,
+      z: spawnZ + 2,
     }));
 
     this.addEntity(factory.create("inimigo3d", {
       name: "Enemy3D_SemIA",
-      x: -4,
-      y: 0.75,
-      z: 4,
+      x: spawnX - 5,
+      y: spawnGroundY + 1.0,
+      z: spawnZ - 3,
     }));
 
     this.addEntity(factory.create("inimigo_ia3d", {
       name: "Enemy3D_ComIA",
-      x: 5,
-      y: 0.75,
-      z: 2,
+      x: spawnX + 6,
+      y: spawnGroundY + 1.0,
+      z: spawnZ - 4,
     }));
 
     // 4.1 Amostra das 6 formas geométricas padrão 3D (com colisão e física)
@@ -172,6 +199,7 @@ export class TestScene3D extends Scene {
     }
 
     if (this.engine?.camera3D) {
+      this.engine.camera3D.far = 3000;
       this.engine.camera3D.targetEntity = player;
     }
 

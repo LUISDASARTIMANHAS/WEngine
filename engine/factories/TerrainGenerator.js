@@ -1,6 +1,14 @@
 /**
  * Gerador procedural de terreno 2D e 3D usando os 6 materiais padrão da engine
  * (`agua`, `terra`, `areia`, `grama`, `rocha`, `arvore`) via `EntityFactory`.
+ *
+ * Regras padrão do heightmap da engine:
+ * - Parâmetros obrigatórios: `x` e `y` (dimensões do mapa, mínimo 128x128).
+ * - Alturas fixas do heightmap (`Z` acompanha o heightmap):
+ *   - `-272`: oceano profundo por padrão
+ *   - `0`: oceano (nível do mar)
+ *   - `16` ou mais: terreno ou lagos por padrão
+ *   - `272`: altura máxima
  */
 
 import { Entity } from "../core/Entity.js";
@@ -9,6 +17,43 @@ import { Transform2D } from "../2d/components/Transform2D.js";
 import { Collider2D } from "../2d/components/Collider2D.js";
 import { Transform3D } from "../3d/components/Transform3D.js";
 import { Collider3D } from "../3d/components/Collider3D.js";
+
+export const TERRAIN_MIN_SIZE = 128;
+export const HEIGHTMAP_MIN = -272;
+export const HEIGHTMAP_SEA_LEVEL = 0;
+export const HEIGHTMAP_LAND_LEVEL = 16;
+export const HEIGHTMAP_MAX = 272;
+
+/**
+ * Valida os parâmetros obrigatórios `x` e `y` do mapa (mínimo 128x128).
+ * @param {object} options
+ * @returns {{ mapX: number, mapY: number }}
+ */
+function validateMapDimensions(options) {
+  const mapX = options.x ?? options.X;
+  const mapY = options.y ?? options.Y;
+
+  if (typeof mapX !== "number" || !Number.isFinite(mapX) || typeof mapY !== "number" || !Number.isFinite(mapY)) {
+    throw new Error("generateTerrain requer os parâmetros obrigatórios numéricos `x` e `y` (ex.: { x: 128, y: 128 }).");
+  }
+
+  if (mapX < TERRAIN_MIN_SIZE || mapY < TERRAIN_MIN_SIZE) {
+    throw new Error(
+      `generateTerrain requer mapa mínimo de ${TERRAIN_MIN_SIZE}x${TERRAIN_MIN_SIZE} (recebido: ${mapX}x${mapY}).`
+    );
+  }
+
+  return { mapX, mapY };
+}
+
+/**
+ * Limita a elevação ao intervalo fixo do heightmap [-272, 272].
+ * @param {number} value
+ * @returns {number}
+ */
+function clampHeightmap(value) {
+  return Math.max(HEIGHTMAP_MIN, Math.min(HEIGHTMAP_MAX, value));
+}
 
 /**
  * Hash determinístico 2D para value noise.
@@ -71,55 +116,73 @@ function fbm2D(x, z, seed, scale) {
 }
 
 /**
- * Cria 4 paredes invisíveis estáticas ao redor do terreno 3D para impedir que entidades saiam do mapa.
- * @param {import("../../core/Scene.js").Scene} scene
+ * Cria 4 paredes invisíveis estáticas e um piso no limite inferior (-272) do terreno 3D.
+ * @param {import("../core/Scene.js").Scene} scene
  * @param {object} bounds
  * @returns {Array<Entity>}
  */
-function createTerrainBounds3D(scene, { minX, maxX, minZ, maxZ, baseY, wallHeight, thickness }) {
+function createTerrainBounds3D(scene, { minX, maxX, minZ, maxZ, minY, maxY, thickness }) {
   const totalWidth = maxX - minX;
   const totalDepth = maxZ - minZ;
+  const wallHeight = maxY - minY;
   const centerX = (minX + maxX) / 2;
   const centerZ = (minZ + maxZ) / 2;
-  const centerY = baseY + wallHeight / 2;
+  const centerY = (minY + maxY) / 2;
 
   const specs = [
     {
       name: "Terrain3D_BoundWest",
       x: minX - thickness / 2,
+      y: centerY,
       z: centerZ,
       width: thickness,
+      height: wallHeight,
       depth: totalDepth + thickness * 2,
     },
     {
       name: "Terrain3D_BoundEast",
       x: maxX + thickness / 2,
+      y: centerY,
       z: centerZ,
       width: thickness,
+      height: wallHeight,
       depth: totalDepth + thickness * 2,
     },
     {
       name: "Terrain3D_BoundNorth",
       x: centerX,
+      y: centerY,
       z: minZ - thickness / 2,
       width: totalWidth + thickness * 2,
+      height: wallHeight,
       depth: thickness,
     },
     {
       name: "Terrain3D_BoundSouth",
       x: centerX,
+      y: centerY,
       z: maxZ + thickness / 2,
       width: totalWidth + thickness * 2,
+      height: wallHeight,
       depth: thickness,
+    },
+    {
+      name: "Terrain3D_BoundFloor",
+      x: centerX,
+      y: minY - thickness / 2,
+      z: centerZ,
+      width: totalWidth + thickness * 2,
+      height: thickness,
+      depth: totalDepth + thickness * 2,
     },
   ];
 
   return specs.map((spec) => {
     const bound = new Entity(spec.name);
-    bound.add(new Transform3D(spec.x, centerY, spec.z));
+    bound.add(new Transform3D(spec.x, spec.y, spec.z));
     bound.add(new Collider3D({
       width: spec.width,
-      height: wallHeight,
+      height: spec.height,
       depth: spec.depth,
       isStatic: true,
     }));
@@ -131,7 +194,7 @@ function createTerrainBounds3D(scene, { minX, maxX, minZ, maxZ, baseY, wallHeigh
 
 /**
  * Cria 4 paredes invisíveis estáticas ao redor do terreno 2D para impedir que entidades saiam do mapa.
- * @param {import("../../core/Scene.js").Scene} scene
+ * @param {import("../core/Scene.js").Scene} scene
  * @param {object} bounds
  * @returns {Array<Entity>}
  */
@@ -185,62 +248,63 @@ function createTerrainBounds2D(scene, { minX, maxX, minY, maxY, thickness }) {
 }
 
 /**
- * Gera terreno 3D procedural com os 6 materiais padrão da engine.
- * @param {import("../EntityFactory.js").EntityFactory} factory
- * @param {import("../../core/Scene.js").Scene} scene
- * @param {object} [options={}]
- * @returns {Array<import("../../core/Entity.js").Entity>} Entidades criadas
+ * Gera terreno 3D procedural com heightmap fixo em [-272, 0, 272] e dimensões obrigatórias X, Y (>= 128).
+ * @param {import("./EntityFactory.js").EntityFactory} factory
+ * @param {import("../core/Scene.js").Scene} scene
+ * @param {object} options
+ * @returns {Array<import("../core/Entity.js").Entity>} Entidades criadas
  */
 function generateTerrain3D(factory, scene, options = {}) {
+  const { mapX, mapY } = validateMapDimensions(options);
   const {
-    width = 14,
-    depth = 14,
-    blockSize = 2,
-    maxHeight = 5,
-    waterLevel = 2,
-    rockLevel = 4,
-    noiseScale = 0.16,
+    blockSize = 32,
+    rockLevel = 160,
+    noiseScale = 0.14,
     treeChance = 0.1,
     seed = 42,
     origin = { x: 0, y: 0, z: 0 },
     worldBounds = true,
-    boundThickness = Math.max(blockSize, 2),
+    boundThickness = Math.max(blockSize, 16),
   } = options;
 
-  const created = [];
-  const startX = (origin.x ?? 0) - ((width - 1) * blockSize) / 2;
-  const baseY = origin.y ?? 0;
-  const startZ = (origin.z ?? 0) - ((depth - 1) * blockSize) / 2;
+  const columnsX = Math.max(1, Math.floor(mapX / blockSize));
+  const columnsZ = Math.max(1, Math.floor(mapY / blockSize));
 
-  const heights = Array.from({ length: width }, (_, gx) =>
-    Array.from({ length: depth }, (_, gz) => {
+  const created = [];
+  const startX = (origin.x ?? 0) - ((columnsX - 1) * blockSize) / 2;
+  const baseY = origin.y ?? 0;
+  const startZ = (origin.z ?? 0) - ((columnsZ - 1) * blockSize) / 2;
+
+  const heights = Array.from({ length: columnsX }, (_, gx) =>
+    Array.from({ length: columnsZ }, (_, gz) => {
       const n = fbm2D(gx, gz, seed, noiseScale);
-      return Math.max(1, Math.round(1 + n * (maxHeight - 1)));
+      const rawZ = HEIGHTMAP_MIN + n * (HEIGHTMAP_MAX - HEIGHTMAP_MIN);
+      return clampHeightmap(Math.round(rawZ));
     })
   );
 
-  for (let gx = 0; gx < width; gx++) {
-    for (let gz = 0; gz < depth; gz++) {
-      const h = heights[gx][gz];
+  for (let gx = 0; gx < columnsX; gx++) {
+    for (let gz = 0; gz < columnsZ; gz++) {
+      const zHeight = heights[gx][gz];
       const wx = startX + gx * blockSize;
       const wz = startZ + gz * blockSize;
 
-      // Determina material da superfície conforme elevação
+      // Determina material da superfície conforme o heightmap fixo (-272, 0, 16+, 272)
       let surfaceType = "grama";
-      if (h < waterLevel) {
+      if (zHeight < HEIGHTMAP_SEA_LEVEL) {
+        surfaceType = zHeight <= -160 ? "rocha" : "areia";
+      } else if (zHeight < HEIGHTMAP_LAND_LEVEL) {
         surfaceType = "areia";
-      } else if (h === waterLevel) {
-        surfaceType = "areia";
-      } else if (h >= rockLevel) {
+      } else if (zHeight >= rockLevel) {
         surfaceType = "rocha";
       }
 
-      // Bloco de superfície
-      const surfaceY = baseY + (h - 0.5) * blockSize;
+      // Bloco de superfície com topo em baseY + zHeight
+      const surfaceCenterY = baseY + zHeight - blockSize / 2;
       const surfaceBlock = factory.create(surfaceType, {
         name: `Terrain_${surfaceType}_${gx}_${gz}`,
         x: wx,
-        y: surfaceY,
+        y: surfaceCenterY,
         z: wz,
         size: blockSize,
         isStatic: true,
@@ -248,20 +312,20 @@ function generateTerrain3D(factory, scene, options = {}) {
       scene.addEntity(surfaceBlock);
       created.push(surfaceBlock);
 
-      // Camada de terra visível abaixo da superfície em desníveis
+      // Camada de terra/rocha visível abaixo da superfície em desníveis
       const minNeighbor = Math.min(
-        gx > 0 ? heights[gx - 1][gz] : h,
-        gx < width - 1 ? heights[gx + 1][gz] : h,
-        gz > 0 ? heights[gx][gz - 1] : h,
-        gz < depth - 1 ? heights[gx][gz + 1] : h
+        gx > 0 ? heights[gx - 1][gz] : zHeight,
+        gx < columnsX - 1 ? heights[gx + 1][gz] : zHeight,
+        gz > 0 ? heights[gx][gz - 1] : zHeight,
+        gz < columnsZ - 1 ? heights[gx][gz + 1] : zHeight
       );
 
-      for (let level = Math.max(1, minNeighbor); level < h; level++) {
-        const subType = h >= rockLevel && level >= rockLevel - 1 ? "rocha" : "terra";
+      for (let subTop = zHeight - blockSize; subTop >= minNeighbor; subTop -= blockSize) {
+        const subType = zHeight >= rockLevel && subTop >= rockLevel - blockSize ? "rocha" : "terra";
         const subBlock = factory.create(subType, {
-          name: `Terrain_${subType}_${gx}_${level}_${gz}`,
+          name: `Terrain_${subType}_${gx}_${subTop}_${gz}`,
           x: wx,
-          y: baseY + (level - 0.5) * blockSize,
+          y: baseY + subTop - blockSize / 2,
           z: wz,
           size: blockSize,
           isStatic: true,
@@ -270,13 +334,13 @@ function generateTerrain3D(factory, scene, options = {}) {
         created.push(subBlock);
       }
 
-      // Preenche depressões abaixo do nível da água com blocos de água (com empuxo)
-      if (h < waterLevel) {
-        const waterHeight = (waterLevel - h) * blockSize;
+      // Oceano (0 até -272)
+      if (zHeight < HEIGHTMAP_SEA_LEVEL) {
+        const waterHeight = HEIGHTMAP_SEA_LEVEL - zHeight;
         const waterBlock = factory.create("agua", {
           name: `Terrain_agua_${gx}_${gz}`,
           x: wx,
-          y: baseY + h * blockSize + waterHeight / 2,
+          y: baseY + zHeight + waterHeight / 2,
           z: wz,
           width: blockSize,
           height: waterHeight,
@@ -286,16 +350,16 @@ function generateTerrain3D(factory, scene, options = {}) {
         created.push(waterBlock);
       }
 
-      // Árvores procedurais sobre grama acima da água
-      if (surfaceType === "grama" && hash2D(gx + 19, gz + 37, seed + 503) < treeChance) {
+      // Árvores procedurais sobre grama (>= 16)
+      if (surfaceType === "grama" && zHeight >= HEIGHTMAP_LAND_LEVEL && hash2D(gx + 19, gz + 37, seed + 503) < treeChance) {
         const tree = factory.create("arvore", {
           name: `Terrain_arvore_${gx}_${gz}`,
           x: wx,
-          y: baseY + h * blockSize,
+          y: baseY + zHeight,
           z: wz,
-          trunkRadius: blockSize * 0.18,
-          trunkHeight: blockSize * 1.4,
-          crownRadius: blockSize * 0.65,
+          trunkRadius: Math.min(blockSize * 0.18, 2.5),
+          trunkHeight: Math.min(blockSize * 0.8, 12),
+          crownRadius: Math.min(blockSize * 0.45, 7),
           scene,
         });
         scene.addEntity(tree);
@@ -305,11 +369,12 @@ function generateTerrain3D(factory, scene, options = {}) {
   }
 
   if (worldBounds) {
-    const minX = startX - blockSize / 2;
-    const maxX = minX + width * blockSize;
-    const minZ = startZ - blockSize / 2;
-    const maxZ = minZ + depth * blockSize;
-    const wallHeight = Math.max(maxHeight * blockSize * 4, blockSize * 12);
+    const minX = (origin.x ?? 0) - mapX / 2;
+    const maxX = (origin.x ?? 0) + mapX / 2;
+    const minZ = (origin.z ?? 0) - mapY / 2;
+    const maxZ = (origin.z ?? 0) + mapY / 2;
+    const minY = baseY + HEIGHTMAP_MIN;
+    const maxY = baseY + HEIGHTMAP_MAX + blockSize * 2;
 
     created.push(
       ...createTerrainBounds3D(scene, {
@@ -317,8 +382,8 @@ function generateTerrain3D(factory, scene, options = {}) {
         maxX,
         minZ,
         maxZ,
-        baseY,
-        wallHeight,
+        minY,
+        maxY,
         thickness: boundThickness,
       })
     );
@@ -328,46 +393,46 @@ function generateTerrain3D(factory, scene, options = {}) {
 }
 
 /**
- * Gera terreno 2D lateral procedural com os 6 materiais padrão da engine.
- * @param {import("../EntityFactory.js").EntityFactory} factory
- * @param {import("../../core/Scene.js").Scene} scene
- * @param {object} [options={}]
- * @returns {Array<import("../../core/Entity.js").Entity>} Entidades criadas
+ * Gera terreno 2D lateral procedural com heightmap fixo em [-272, 0, 272] e dimensões obrigatórias X, Y (>= 128).
+ * @param {import("./EntityFactory.js").EntityFactory} factory
+ * @param {import("../core/Scene.js").Scene} scene
+ * @param {object} options
+ * @returns {Array<import("../core/Entity.js").Entity>} Entidades criadas
  */
 function generateTerrain2D(factory, scene, options = {}) {
+  const { mapX, mapY } = validateMapDimensions(options);
   const {
-    columns = options.width ?? 20,
-    blockSize = 48,
-    maxHeight = 6,
-    waterLevel = 2,
-    rockLevel = 5,
+    blockSize = 32,
+    rockLevel = 160,
     subsurfaceRows = 2,
-    noiseScale = 0.2,
+    noiseScale = 0.18,
     treeChance = 0.15,
     seed = 42,
-    origin = { x: 0, y: 480 },
+    origin = { x: 0, y: Math.round(mapY / 2) },
     worldBounds = true,
     boundThickness = Math.max(blockSize, 64),
-    skyHeight = Math.max(maxHeight * blockSize * 3, 600),
   } = options;
 
+  const columns = Math.max(1, Math.floor(mapX / blockSize));
   const created = [];
   const startX = origin.x ?? 0;
-  const baseY = origin.y ?? 480;
+  const baseY = origin.y ?? Math.round(mapY / 2);
 
   for (let gx = 0; gx < columns; gx++) {
     const n = fbm2D(gx, 0, seed, noiseScale);
-    const h = Math.max(1, Math.round(1 + n * (maxHeight - 1)));
+    const zHeight = clampHeightmap(Math.round(HEIGHTMAP_MIN + n * (HEIGHTMAP_MAX - HEIGHTMAP_MIN)));
     const wx = startX + gx * blockSize;
 
     let surfaceType = "grama";
-    if (h <= waterLevel) {
+    if (zHeight < HEIGHTMAP_SEA_LEVEL) {
+      surfaceType = zHeight <= -160 ? "rocha" : "areia";
+    } else if (zHeight < HEIGHTMAP_LAND_LEVEL) {
       surfaceType = "areia";
-    } else if (h >= rockLevel) {
+    } else if (zHeight >= rockLevel) {
       surfaceType = "rocha";
     }
 
-    const topY = baseY - h * blockSize;
+    const topY = baseY - zHeight;
     const surfaceBlock = factory.create(surfaceType, {
       name: `Terrain2D_${surfaceType}_${gx}`,
       x: wx,
@@ -378,9 +443,8 @@ function generateTerrain2D(factory, scene, options = {}) {
     scene.addEntity(surfaceBlock);
     created.push(surfaceBlock);
 
-    const depthCount = Math.min(h - 1 + subsurfaceRows, h + subsurfaceRows);
-    for (let row = 1; row < depthCount; row++) {
-      const subType = h >= rockLevel && row === 1 ? "rocha" : "terra";
+    for (let row = 1; row <= subsurfaceRows; row++) {
+      const subType = zHeight >= rockLevel && row === 1 ? "rocha" : "terra";
       const subBlock = factory.create(subType, {
         name: `Terrain2D_${subType}_${gx}_${row}`,
         x: wx,
@@ -392,12 +456,12 @@ function generateTerrain2D(factory, scene, options = {}) {
       created.push(subBlock);
     }
 
-    if (h < waterLevel) {
-      const waterHeight = (waterLevel - h) * blockSize;
+    if (zHeight < HEIGHTMAP_SEA_LEVEL) {
+      const waterHeight = HEIGHTMAP_SEA_LEVEL - zHeight;
       const waterBlock = factory.create("agua", {
         name: `Terrain2D_agua_${gx}`,
         x: wx,
-        y: baseY - waterLevel * blockSize,
+        y: baseY,
         width: blockSize,
         height: waterHeight,
       });
@@ -405,7 +469,7 @@ function generateTerrain2D(factory, scene, options = {}) {
       created.push(waterBlock);
     }
 
-    if (surfaceType === "grama" && hash2D(gx + 19, 7, seed + 503) < treeChance) {
+    if (surfaceType === "grama" && zHeight >= HEIGHTMAP_LAND_LEVEL && hash2D(gx + 19, 7, seed + 503) < treeChance) {
       const trunkHeight = Math.round(blockSize * 1.25);
       const tree = factory.create("arvore", {
         name: `Terrain2D_arvore_${gx}`,
@@ -424,9 +488,9 @@ function generateTerrain2D(factory, scene, options = {}) {
 
   if (worldBounds) {
     const minX = startX;
-    const maxX = startX + columns * blockSize;
-    const minY = baseY - maxHeight * blockSize - skyHeight;
-    const maxY = baseY + Math.max(1, subsurfaceRows) * blockSize;
+    const maxX = startX + mapX;
+    const minY = Math.min(baseY - HEIGHTMAP_MAX, baseY - Math.round(mapY / 2));
+    const maxY = Math.max(baseY - HEIGHTMAP_MIN + subsurfaceRows * blockSize, baseY + Math.round(mapY / 2));
 
     created.push(
       ...createTerrainBounds2D(scene, {
@@ -444,11 +508,14 @@ function generateTerrain2D(factory, scene, options = {}) {
 
 /**
  * Gera terreno automaticamente na cena utilizando os 6 materiais padrão da engine
- * (`agua`, `terra`, `areia`, `grama`, `rocha`, `arvore`).
+ * (`agua`, `terra`, `areia`, `grama`, `rocha`, `arvore`), com heightmap fixo em [-272, 0, 272]
+ * e parâmetros obrigatórios `x` e `y` (mínimo 128x128).
  *
  * @param {import("../core/Engine.js").Engine} engine
  * @param {import("../core/Scene.js").Scene} [scene=engine.currentScene]
- * @param {object} [options={}]
+ * @param {object} options
+ * @param {number} options.x Largura obrigatória do mapa (mínimo 128)
+ * @param {number} options.y Profundidade/altura obrigatória do mapa (mínimo 128)
  * @param {'2d'|'3d'} [options.mode=engine.mode]
  * @returns {Array<import("../core/Entity.js").Entity>}
  */

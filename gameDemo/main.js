@@ -18,6 +18,12 @@ registerDemoBuilders(engine);
 
 const scene = new TestScene();
 
+engine.logger.disableCategory("collision");
+engine.logger.disableCategory("engine");
+engine.logger.disableCategory("entity");
+engine.logger.disableCategory("factory");
+engine.logger.disableCategory("scene");
+engine.logger.disableCategory("cleanup");
 engine.registerSystem(new DamageSystem());
 engine.registerSystem(
   new MinimapSystem(minimapCanvas, {
