@@ -43,16 +43,71 @@ export class TestScene3D extends Scene {
     // 3. Chão 3D com Textura de Grama
     const ground = new Entity("GrassGround");
     ground.add(new Transform3D(0, 0, 0));
-    ground.add(Mesh3D.createPlane(50, 50, [0.15, 0.45, 0.15, 1.0]));
-    ground.add(new Material3D({
-      color: [1.0, 1.0, 1.0, 1.0],
+    ground.add(Mesh3D.createPlane(50, 50, [1.0, 1.0, 1.0, 1.0]));
+    ground.add(Material3D.createGrass({
       texture: Material3D.createGrassTexture(512, "#2f6a2b", "#4e8a3f"),
-      useTexture: true,
       doubleSided: true,
-      shininess: 12,
     }));
     ground.add(new Collider3D({ width: 50, height: 0.1, depth: 50, isStatic: true }));
     this.addEntity(ground);
+
+    // 3.1 Amostra dos 6 materiais padrão da engine (com colisão e física integradas)
+    const blockSpecs = [
+      { type: "terra", name: "Bloco_Terra", x: -7.5, y: 0.9, z: -6 },
+      { type: "areia", name: "Bloco_Areia", x: -4.5, y: 0.9, z: -6 },
+      { type: "grama", name: "Bloco_Grama", x: -1.5, y: 0.9, z: -6 },
+      { type: "rocha", name: "Bloco_Rocha", x: 1.5, y: 0.9, z: -6 },
+    ];
+
+    for (const spec of blockSpecs) {
+      this.addEntity(factory.create(spec.type, {
+        name: spec.name,
+        x: spec.x,
+        y: spec.y,
+        z: spec.z,
+        size: 1.8,
+      }));
+    }
+
+    // Bloco dinâmico de rocha caindo sobre o bloco de rocha estático (testa gravidade + rebote)
+    this.addEntity(factory.create("rocha", {
+      name: "Rocha_Dinamica",
+      x: 1.5,
+      y: 6.5,
+      z: -6,
+      size: 1.1,
+      isStatic: false,
+    }));
+
+    // Volume de água com empuxo/arrasto de fluido + bloco de madeira (árvore) flutuando
+    this.addEntity(factory.create("agua", {
+      name: "Lago_Agua",
+      x: 5.5,
+      y: 0.45,
+      z: -6,
+      width: 4.0,
+      height: 0.9,
+      depth: 4.0,
+    }));
+
+    this.addEntity(factory.create("terra", {
+      name: "Tronco_Flutuante",
+      x: 5.5,
+      y: 3.2,
+      z: -6,
+      size: 0.9,
+      isStatic: false,
+      materialOverrides: Material3D.createTree(),
+    }));
+
+    // Árvore completa padrão da engine (tronco com colisão + copa sincronizada)
+    this.addEntity(factory.create("arvore", {
+      name: "Arvore_Padrao",
+      x: 10.5,
+      y: 0,
+      z: -6,
+      scene: this,
+    }));
 
     // 4. Jogador 3D
     const player = factory.create("player3d", {

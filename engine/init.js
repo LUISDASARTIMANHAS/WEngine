@@ -14,6 +14,16 @@ import { EngineConfig } from "./core/EngineConfig.js";
 import { InputSystem } from "./input/InputSystem.js";
 import { ErrorDisplaySystem } from "./debug/ErrorDisplaySystem.js";
 import { EntityFactory } from "./factories/EntityFactory.js";
+import {
+  buildMaterialEntity3D,
+  buildWater3D,
+  buildDirt3D,
+  buildSand3D,
+  buildGrass3D,
+  buildRock3D,
+  buildTree3D,
+  registerDefaultMaterialBuilders3D,
+} from "./factories/builders/materialBuilders3D.js";
 import { CleanupSystem } from "./systems/CleanupSystem.js";
 import { NetworkClientSystem } from "./network/NetworkClientSystem.js";
 import { NetworkIdentity } from "./network/NetworkIdentity.js";
@@ -51,6 +61,14 @@ export {
   InputSystem,
   ErrorDisplaySystem,
   EntityFactory,
+  buildMaterialEntity3D,
+  buildWater3D,
+  buildDirt3D,
+  buildSand3D,
+  buildGrass3D,
+  buildRock3D,
+  buildTree3D,
+  registerDefaultMaterialBuilders3D,
   CleanupSystem,
   NetworkClientSystem,
   NetworkIdentity,

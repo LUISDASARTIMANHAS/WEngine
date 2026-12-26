@@ -37,12 +37,42 @@ import {
 | --- | --- |
 | `Transform3D` | Posição, rotação e escala em 3D (`Vector3`). |
 | `Mesh3D` | Geometria com vértices, normais, coordenadas UV e índices. Primitivas: `createCube`, `createPlane`, `createSphere`, `createCylinder`, `createTorus`. |
-| `Material3D` | Propriedades de superfície (cor especular, brilho `shininess`, textura `WebGLTexture` e gerador procedural `createCheckerboardTexture()`). |
+| `Material3D` | Propriedades de superfície (cor especular, brilho `shininess`, textura `WebGLTexture`, `doubleSided`, geradores procedurais e 6 presets naturais: **água**, **terra**, **areia**, **grama**, **rocha** e **árvore**, além de `folhagem`). |
 | `Light3D` | Fontes de iluminação: **direcional**, **ambiente** e **pontual** (com atenuação por alcance). |
-| `Collider3D` | Volume de colisão AABB 3D (`getBounds(transform)`, `isStatic`). |
+| `Collider3D` | Volume de colisão AABB 3D (`getBounds(transform)`, `isStatic`, `isTrigger` para fluidos/eventos). |
 | `Velocity3D` | Física básica por entidade: `velocity`, `acceleration`, `forces`, `mass`, `drag`, `useGravity`, `gravityScale`, `addForce()`, `setVelocity()`, `getSpeed()`. |
 | `ParticleSystem3D` | Emissão de partículas 3D com gravidade, esvanecimento e explosões via `burst(point, count)`. |
 | `Skybox3D` | Caixa de céu renderizada ao fundo da cena. |
+
+### Presets e Builders padrão de materiais naturais (`Material3D` + `EntityFactory`)
+
+A engine já registra automaticamente na `engine.entityFactory` os **6 materiais** naturais com malha, textura procedural, colisão (`Collider3D`) e física (`Velocity3D`, atrito, restituição, densidade e empuxo de fluido para água):
+
+| Material | Chaves na `EntityFactory` | Física padrão | Textura procedural |
+| --- | --- | --- | --- |
+| Água | `"agua"` / `"water"` | Fluido (`isTrigger`, `buoyancy`, `fluidDrag`) | `createWaterTexture()` |
+| Terra | `"terra"` / `"dirt"` | Sólido (`density: 1.6`, `friction: 0.85`, `restitution: 0.05`) | `createDirtTexture()` |
+| Areia | `"areia"` / `"sand"` | Sólido (`density: 1.5`, `friction: 0.92`, `restitution: 0.02`) | `createSandTexture()` |
+| Grama | `"grama"` / `"grass"` | Sólido (`density: 1.2`, `friction: 0.78`, `restitution: 0.08`) | `createGrassTexture()` |
+| Rocha | `"rocha"` / `"rock"` | Sólido (`density: 2.7`, `friction: 0.65`, `restitution: 0.25`) | `createRockTexture()` |
+| Árvore | `"arvore"` / `"tree"` | Tronco sólido (`density: 0.75`, `friction: 0.75`) + copa (`folhagem`) | `createTreeBarkTexture()` / `createFoliageTexture()` |
+
+Exemplo de uso direto via `entityFactory` (já disponível por padrão ao iniciar a engine) ou `Material3D`:
+
+```js
+// Cria entidades completas com malha, material, colisão e física opcional
+const blocoRocha = engine.entityFactory.create("rocha", { x: 0, y: 5, z: -4, size: 1.5, isStatic: false });
+const lago = engine.entityFactory.create("agua", { x: 4, y: 0.4, z: -4, width: 4, height: 0.8, depth: 4 });
+const arvore = engine.entityFactory.create("arvore", { x: -4, y: 0, z: -4 });
+
+scene.addEntity(blocoRocha);
+scene.addEntity(lago);
+scene.addEntity(arvore);
+
+// Ou apenas o componente Material3D em uma entidade existente:
+entity.add(Material3D.createPreset("areia"));
+const presets = Material3D.getPresetNames(); // ["agua", "terra", "areia", "grama", "rocha", "arvore"]
+```
 
 ## Sistemas e renderização (`engine/3d/systems/`)
 

@@ -9,6 +9,7 @@ import { CleanupSystem } from "../systems/CleanupSystem.js";
 import { Time } from "../utils/Time.js";
 import { Logger } from "../utils/Logger.js";
 import { EntityFactory } from "../factories/EntityFactory.js";
+import { registerDefaultMaterialBuilders3D } from "../factories/builders/materialBuilders3D.js";
 import { ErrorDisplaySystem } from "../debug/ErrorDisplaySystem.js";
 
 /**
@@ -134,10 +135,11 @@ export class Engine {
     this.cleanupSystem = new CleanupSystem();
 
     /**
-     * Fábrica de entidades.
+     * Fábrica de entidades com os 6 materiais padrão (água, terra, areia, grama, rocha, árvore) pré-registrados.
      * @type {EntityFactory}
      */
     this.entityFactory = new EntityFactory(this.logger);
+    registerDefaultMaterialBuilders3D(this.entityFactory);
 
     /**
      * Sistema de exibição de erros na tela.

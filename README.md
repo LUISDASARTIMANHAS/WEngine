@@ -2,7 +2,7 @@
 
 Motor de jogo **2D (Canvas)** e **3D (WebGL nativo)** para navegador, desenvolvido em JavaScript puro com ES Modules, sem dependências externas ou ferramentas de build.
 
-Atualmente na versão **0.0.3**, a WEngine oferece arquitetura **ECS (Entity-Component-System)** modular com separação dedicada entre os módulos `engine/2d/` e `engine/3d/`.
+Atualmente na versão **0.0.3**, a WEngine oferece arquitetura **ECS (Entity-Component-System)** modular, com ponto único de entrada em `engine/init.js` e separação dedicada entre o runtime (`engine/2d/`, `engine/3d/`, `engine/core/`) e os projetos de demo (`gameDemo/`, `game3D/`).
 
 ---
 
@@ -10,12 +10,12 @@ Atualmente na versão **0.0.3**, a WEngine oferece arquitetura **ECS (Entity-Com
 
 - **Arquitetura ECS limpa:** `Engine`, `Scene`, `Entity`, `Component` e `EntityFactory` extensível por *builders*.
 - **Renderização 2D (Canvas):** `Transform2D`, `Sprite`, `Collider2D`, `Camera2D`, `RenderSystem2D`, `CollisionSystem2D` e `MinimapSystem`.
-- **Renderização 3D (WebGL nativo):** shaders GLSL **Blinn-Phong** com luz direcional, ambiente e pontual (`Light3D`), suporte a texturas UV e texturas procedurais (`Material3D`).
+- **Renderização 3D (WebGL nativo):** shaders GLSL **Blinn-Phong** com luz direcional, ambiente e pontual (`Light3D`), suporte a texturas UV, texturas procedurais e 6 materiais naturais pré-registrados na engine (`água`, `terra`, `areia`, `grama`, `rocha`, `árvore`) com colisão e física (`Material3D`, `Collider3D`, `PhysicsSystem3D`, `EntityFactory`).
 - **Primitivas 3D e modelos:** `Mesh3D` (cubo, plano, esfera, cilindro, toro) e parser nativo Wavefront `.obj` (`OBJLoader3D`).
 - **Física e colisão 3D:** `PhysicsSystem3D`, `Velocity3D` (gravidade, forças, massa, drag), `Collider3D` e `CollisionSystem3D`.
 - **Câmera e interação 3D:** `Camera3D`, `OrbitControls3D` (mouse) e `Raycaster3D` (clique/seleção em cena).
 - **Efeitos e ambiente:** `ParticleSystem3D` (com `burst()`), `Skybox3D`, `Rotator3D` e `Floating3D`.
-- **Gameplay e IA (base 2D):** `Health`, `Damage`, `Weapon`, `Projectile`, `Spawner`, `EnemyAI` e `StateMachine`.
+- **Gameplay e IA (na demo `gameDemo/` + `StateMachine` no core):** `Health`, `Damage`, `Weapon`, `Projectile`, `Spawner`, `EnemyAI` e `StateMachine`.
 - **Ferramentas de debug:** `ErrorDisplaySystem` (painel visual automático de erros e logs), `Logger`, métricas por frame (`engine.lastPerformanceMetrics`) e `InputSystem`.
 
 ---
@@ -40,20 +40,24 @@ Guia para agentes de IA: [`AGENTS.md`](AGENTS.md).
 
 ```txt
 WEngine/
-├── engine/
-│   ├── index.js              # Exports unificados (Core + Engine2D + Engine3D)
+├── engine/                   # Runtime puro da engine (agnóstico a gênero)
+│   ├── init.js               # Ponto único de exportação da API (Core + Engine2D + Engine3D)
+│   ├── index.js              # Alias de compatibilidade para init.js
 │   ├── info.json             # Metadados (v0.0.3)
-│   ├── core/                 # Engine, Entity, Component, Scene, Camera, Camera3D, EngineConfig
-│   ├── 2d/                   # Módulo 2D modular (components, systems, core, behaviours)
-│   ├── 3d/                   # Módulo 3D modular WebGL (components, systems, core, behaviours, utils)
-│   ├── ai/                   # EnemyAI, StateMachine, States
-│   ├── behaviours/           # Comportamentos base/compatibilidade
-│   ├── components/           # Componentes de gameplay e compatibilidade
-│   ├── factories/            # EntityFactory e builders/ (2D e 3D)
-│   ├── systems/              # Sistemas base (Input, Cleanup, Damage, Minimap, ErrorDisplay, etc.)
-│   └── utils/                # Logger, Math3D, Time
-├── gameDemo/                 # Demo jogável 2D Canvas
-├── game3D/                   # Demo jogável 3D WebGL
+│   ├── core/                 # Engine, Entity, Component, Scene, EngineConfig
+│   ├── 2d/                   # Módulo 2D autossuficiente (components, systems, core, behaviours)
+│   ├── 3d/                   # Módulo 3D WebGL autossuficiente (components, systems, core, loaders, behaviours)
+│   ├── ai/                   # StateMachine
+│   ├── components/           # Componentes genéricos (Tag, Lifetime, Script)
+│   ├── debug/                # ErrorDisplaySystem
+│   ├── factories/            # EntityFactory
+│   ├── input/                # InputSystem
+│   ├── math/                 # Math3D (Vector3, Matrix4, Ray)
+│   ├── network/              # NetworkClientSystem, NetworkIdentity
+│   ├── systems/              # CleanupSystem
+│   └── utils/                # Logger, Time
+├── gameDemo/                 # Demo jogável 2D Canvas (builders, sistemas, componentes e IA do jogo)
+├── game3D/                   # Demo jogável 3D WebGL (builders e cena 3D)
 ├── docs/                     # Documentação completa do projeto
 ├── AGENTS.md                 # Instruções para agentes de IA
 └── README.md

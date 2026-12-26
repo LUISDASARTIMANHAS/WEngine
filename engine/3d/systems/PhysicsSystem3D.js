@@ -1,10 +1,11 @@
 import { Transform3D } from "../components/Transform3D.js";
 import { Velocity3D } from "../components/Velocity3D.js";
 import { Collider3D } from "../components/Collider3D.js";
+import { Material3D } from "../components/Material3D.js";
 
 /**
  * Sistema de Física 3D.
- * Atualiza velocidades e aplica forças, gravidade e colisões.
+ * Atualiza velocidades e aplica forças, gravidade, empuxo em fluidos, atrito e colisões.
  */
 export class PhysicsSystem3D {
   constructor() {
@@ -50,19 +51,20 @@ export class PhysicsSystem3D {
       transform.position.y += velocity.velocity.y * deltaTime;
       transform.position.z += velocity.velocity.z * deltaTime;
 
-      // Checar colisões com objetos estáticos para melhorar detecção de chão
-      this.checkCollisionsWithStatic(entity, entities);
+      // Checar colisões com objetos estáticos e fluidos
+      this.checkCollisionsWithStatic(entity, entities, deltaTime);
     }
   }
 
   /**
-   * Verifica colisões com objetos estáticos.
+   * Verifica colisões com objetos estáticos e aplica física de materiais/fluidos.
    * @private
    * @param {import("../../core/Entity.js").Entity} entity
    * @param {Array} entities
+   * @param {number} [deltaTime=0.016]
    * @returns {void}
    */
-  checkCollisionsWithStatic(entity, entities) {
+  checkCollisionsWithStatic(entity, entities, deltaTime = 0.016) {
     const transform = entity.getComponent(Transform3D);
     const collider = entity.getComponent(Collider3D);
     const velocity = entity.getComponent(Velocity3D);
@@ -79,8 +81,8 @@ export class PhysicsSystem3D {
       const otherTransform = otherEntity.getComponent(Transform3D);
       const otherCollider = otherEntity.getComponent(Collider3D);
 
-      // Só fazer física com objetos estáticos ou cinemáticos
-      if (!otherCollider || !otherCollider.isStatic) continue;
+      // Só fazer física com objetos estáticos ou triggers de fluido
+      if (!otherCollider || (!otherCollider.isStatic && !otherCollider.isTrigger)) continue;
       if (!otherTransform) continue;
 
       const otherBounds = otherCollider.getBounds(otherTransform);
@@ -89,10 +91,41 @@ export class PhysicsSystem3D {
       const isColliding = this.checkAABBCollision(bounds, otherBounds);
 
       if (isColliding) {
-        // Resolver colisão
-        this.resolveCollision(entity, otherEntity, bounds, otherBounds, velocity);
+        const otherMaterial = otherEntity.getComponent(Material3D);
+
+        if (otherMaterial?.isFluid) {
+          this.applyFluidPhysics(bounds, otherBounds, otherMaterial, velocity, deltaTime);
+          continue;
+        }
+
+        if (otherCollider.isTrigger || otherMaterial?.isSolid === false) {
+          continue;
+        }
+
+        // Resolver colisão sólida
+        this.resolveCollision(entity, otherEntity, bounds, otherBounds, velocity, otherMaterial);
       }
     }
+  }
+
+  /**
+   * Aplica empuxo e arrasto quando uma entidade dinâmica entra em um fluido (ex.: água).
+   * @private
+   */
+  applyFluidPhysics(bounds, fluidBounds, material, velocity, deltaTime) {
+    const entityHeight = Math.max(bounds.max.y - bounds.min.y, 0.01);
+    const submergedHeight = Math.max(0, Math.min(bounds.max.y, fluidBounds.max.y) - Math.max(bounds.min.y, fluidBounds.min.y));
+    const submersionRatio = Math.min(1, submergedHeight / entityHeight);
+
+    if (submersionRatio <= 0) return;
+
+    const buoyancyAccel = (material.buoyancy || 12.5) * submersionRatio;
+    velocity.velocity.y += buoyancyAccel * deltaTime;
+
+    const dragFactor = Math.max(0, 1 - (material.fluidDrag || 0.1) * submersionRatio);
+    velocity.velocity.x *= dragFactor;
+    velocity.velocity.y *= dragFactor;
+    velocity.velocity.z *= dragFactor;
   }
 
   /**
@@ -114,16 +147,17 @@ export class PhysicsSystem3D {
   }
 
   /**
-   * Resolve colisão entre duas entidades.
+   * Resolve colisão entre duas entidades aplicando atrito e restituição do material.
    * @private
    * @param {import("../../core/Entity.js").Entity} entity
    * @param {import("../../core/Entity.js").Entity} otherEntity
    * @param {object} bounds
    * @param {object} otherBounds
    * @param {Velocity3D} velocity
+   * @param {Material3D|null} [otherMaterial=null]
    * @returns {void}
    */
-  resolveCollision(entity, otherEntity, bounds, otherBounds, velocity) {
+  resolveCollision(entity, otherEntity, bounds, otherBounds, velocity, otherMaterial = null) {
     const transform = entity.getComponent(Transform3D);
     if (!transform) return;
 
@@ -143,12 +177,26 @@ export class PhysicsSystem3D {
       velocity.velocity.x = 0;
     } else if (overlapY <= overlapX && overlapY <= overlapZ) {
       // Colisão no eixo Y
+      const landedOnTop = bounds.min.y >= otherBounds.min.y;
       if (bounds.min.y < otherBounds.min.y) {
         transform.position.y -= overlapY + this.collisionMargin;
       } else {
         transform.position.y += overlapY + this.collisionMargin;
       }
-      velocity.velocity.y = 0;
+
+      const restitution = otherMaterial?.restitution ?? 0;
+      if (landedOnTop && velocity.velocity.y < -1.5 && restitution > 0) {
+        velocity.velocity.y = -velocity.velocity.y * restitution;
+      } else {
+        velocity.velocity.y = 0;
+      }
+
+      if (landedOnTop) {
+        const friction = otherMaterial?.friction ?? 0.5;
+        const damping = Math.max(0, 1 - friction * 0.25);
+        velocity.velocity.x *= damping;
+        velocity.velocity.z *= damping;
+      }
     } else {
       // Colisão no eixo Z
       if (bounds.min.z < otherBounds.min.z) {

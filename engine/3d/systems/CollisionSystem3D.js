@@ -32,6 +32,7 @@ export class CollisionSystem3D {
         const b = colliders[j];
 
         if (a.collider.isStatic && b.collider.isStatic) continue;
+        if (a.collider.isTrigger || b.collider.isTrigger) continue;
 
         const boundsA = a.collider.getBounds(a.transform);
         const boundsB = b.collider.getBounds(b.transform);

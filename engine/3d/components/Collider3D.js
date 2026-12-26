@@ -12,8 +12,9 @@ export class Collider3D extends Component {
    * @param {number} [options.depth=1]
    * @param {Vector3|number[]} [options.offset=[0,0,0]]
    * @param {boolean} [options.isStatic=false]
+   * @param {boolean} [options.isTrigger=false] Se true, detecta sobreposição sem bloquear fisicamente (ex.: água)
    */
-  constructor({ width = 1, height = 1, depth = 1, offset = [0, 0, 0], isStatic = false } = {}) {
+  constructor({ width = 1, height = 1, depth = 1, offset = [0, 0, 0], isStatic = false, isTrigger = false } = {}) {
     super();
 
     this.width = width;
@@ -27,6 +28,7 @@ export class Collider3D extends Component {
     }
 
     this.isStatic = isStatic;
+    this.isTrigger = isTrigger;
   }
 
   /**
