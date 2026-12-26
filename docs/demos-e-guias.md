@@ -28,7 +28,7 @@ Depois, acesse no navegador:
 ## O que cada demo mostra
 
 ### `gameDemo/` (2D Canvas)
-- Inicialização de `InputSystem`, `Engine` (modo padrão `"2d"`) e `MinimapSystem`.
+- Inicialização via `initEngine(canvas)` (modo padrão `"2d"`) e registro dos sistemas do jogo (`DamageSystem`, `MinimapSystem`) com `engine.registerSystem(...)`.
 - Registro de builders 2D (`player`, `enemy`, `wall`, `bullet`, `factory`) via `registerDemoBuilders(engine)`.
 - HUD de debug com FPS, total de entidades, posição e HP do jogador via `engine.onDebug`.
 
@@ -46,9 +46,8 @@ Depois, acesse no navegador:
 Builders são funções puras que recebem `options` e retornam uma `Entity` configurada.
 
 ```js
-// engine/factories/builders/buildCoin3D.js
-import { Entity } from "../../core/Entity.js";
-import { Transform3D, Mesh3D, Collider3D, Rotator3D } from "../../3d/index.js";
+// game3D/builders/buildCoin3D.js
+import { Entity, Transform3D, Mesh3D, Collider3D, Rotator3D } from "../../engine/init.js";
 
 export function buildCoin3D(options = {}) {
   const { position = { x: 0, y: 1, z: 0 } } = options;

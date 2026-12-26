@@ -5,16 +5,18 @@ O módulo 3D da WEngine fica em `engine/3d/` e utiliza **WebGL nativo** com shad
 ## Importação recomendada
 
 ```js
-import { Engine, InputSystem } from "./engine/index.js";
 import {
+  initEngine,
   Transform3D,
   Mesh3D,
   Material3D,
   Light3D,
   Collider3D,
+  Velocity3D,
   ParticleSystem3D,
   Skybox3D,
   RenderSystem3D,
+  PhysicsSystem3D,
   CollisionSystem3D,
   Camera3D,
   OrbitControls3D,
@@ -26,10 +28,8 @@ import {
   Matrix4,
   Ray,
   OBJLoader3D,
-} from "./engine/3d/index.js";
+} from "./engine/init.js";
 ```
-
-> `Velocity3D` (`engine/3d/components/Velocity3D.js`) e `PhysicsSystem3D` (`engine/3d/systems/PhysicsSystem3D.js`) podem ser importados diretamente por seus caminhos enquanto não são reexportados no barrel `engine/3d/index.js`.
 
 ## Componentes 3D (`engine/3d/components/`)
 
@@ -79,22 +79,20 @@ Detecta e resolve colisões AABB entre entidades 3D com `Collider3D`.
 - **`KeyboardMovement3D`** — Movimenta a entidade no espaço 3D usando `InputSystem`.
 - **`Rotator3D` e `Floating3D`** — Animações simples de rotação contínua e flutuação senoidal.
 
-## Utilitários (`engine/3d/utils/`)
+## Matemática e Loaders (`engine/math/` e `engine/3d/loaders/`)
 
-- **`Math3D`** — Implementação própria de `Vector3`, `Matrix4` e `Ray`.
-- **`OBJLoader3D`** — Parser nativo de arquivos Wavefront `.obj` para importar malhas 3D criadas em ferramentas como o Blender.
+- **`Math3D`** (`engine/math/Math3D.js`) — Implementação própria de `Vector3`, `Matrix4` e `Ray`.
+- **`OBJLoader3D`** (`engine/3d/loaders/OBJLoader3D.js`) — Parser nativo de arquivos Wavefront `.obj` para importar malhas 3D criadas em ferramentas como o Blender.
 
 ## Exemplo mínimo 3D
 
 ```js
-import { Engine, InputSystem } from "./engine/index.js";
-import { OrbitControls3D } from "./engine/3d/index.js";
+import { initEngine, OrbitControls3D } from "./engine/init.js";
 import { register3DBuilders } from "./game3D/register3DBuilders.js";
 import { TestScene3D } from "./game3D/scenes/TestScene3D.js";
 
-InputSystem.init();
 const canvas = document.getElementById("gameCanvas3D");
-const engine = new Engine(canvas, { mode: "3d", fov: 60 });
+const engine = initEngine(canvas, { mode: "3d", fov: 60 });
 
 register3DBuilders(engine);
 engine.setScene(new TestScene3D());

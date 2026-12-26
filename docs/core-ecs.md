@@ -1,11 +1,12 @@
 # Core & ECS
 
-Este documento descreve as classes centrais da WEngine localizadas em `engine/core/`, `engine/factories/`, `engine/systems/InputSystem.js` e `engine/utils/`.
+Este documento descreve as classes centrais da WEngine localizadas em `engine/core/`, `engine/factories/`, `engine/input/InputSystem.js` e `engine/utils/`.
 
-## Ponto de entrada (`engine/index.js`)
+## Ponto de entrada único (`engine/init.js`)
 
 ```js
 import {
+  initEngine,
   Engine,
   Entity,
   Component,
@@ -17,7 +18,7 @@ import {
   ErrorDisplaySystem,
   Engine2D,
   Engine3D,
-} from "./engine/index.js";
+} from "./engine/init.js";
 ```
 
 ---
@@ -37,7 +38,7 @@ const engine = new Engine(canvas, {
 
 - Em `mode: "2d"`, inicializa `this.ctx` (`CanvasRenderingContext2D`) e `this.renderSystem`.
 - Em `mode: "3d"`, inicializa `this.gl` (`WebGLRenderingContext`) e `this.renderSystem3D`.
-- Sempre cria: `time`, `logger`, `camera`, `camera3D`, `collisionSystem`, `collisionSystem3D`, `physicsSystem3D`, `damageSystem`, `cleanupSystem`, `entityFactory` e `errorDisplaySystem`.
+- Sempre cria: `time`, `logger`, `camera` (`Camera2D`), `camera3D` (`Camera3D`), `collisionSystem` (`CollisionSystem2D`), `collisionSystem3D`, `physicsSystem3D`, `cleanupSystem`, `entityFactory`, `errorDisplaySystem` e `customSystems`.
 - Conecta `this.logger.onLog` ao `errorDisplaySystem.addLog(entry)`.
 
 ### Métodos principais
@@ -47,7 +48,8 @@ const engine = new Engine(canvas, {
 | `setScene(scene)` | Define `currentScene`, vincula `scene.engine = this` e chama `scene.start()`. |
 | `start()` | Inicia o loop principal via `requestAnimationFrame`. |
 | `stop()` | Interrompe o loop principal (`isRunning = false`). |
-| `setMinimap(canvas, options)` | Configura o `MinimapSystem` (renderizado apenas quando `mode === "2d"`). |
+| `registerSystem(system)` | Registra um sistema customizado (`process`/`update` e/ou `render`) no pipeline da engine. |
+| `unregisterSystem(system)` | Remove um sistema customizado do pipeline. |
 | `displayError(message, source, stack)` | Exibe um erro manualmente no painel `ErrorDisplaySystem`. |
 | `getErrorDisplaySystem()` | Retorna a instância de `ErrorDisplaySystem`. |
 
@@ -71,7 +73,7 @@ Base para cenas do jogo. Subclasses devem sobrescrever `start()` para popular o 
 | `getEntityByName(name)` | Retorna a primeira entidade com o nome informado ou `null`. |
 
 ```js
-import { Scene } from "../engine/core/Scene.js";
+import { Scene } from "../engine/init.js";
 
 export class MyScene extends Scene {
   constructor() {

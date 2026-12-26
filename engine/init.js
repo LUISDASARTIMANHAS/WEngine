@@ -18,7 +18,6 @@ import { CleanupSystem } from "./systems/CleanupSystem.js";
 import { NetworkClientSystem } from "./network/NetworkClientSystem.js";
 import { NetworkIdentity } from "./network/NetworkIdentity.js";
 import { StateMachine } from "./ai/StateMachine.js";
-// import { States } from "./ai/States.js";
 
 // ==================== GENÉRICOS & UTILITÁRIOS ====================
 import { Tag } from "./components/Tag.js";
@@ -56,7 +55,6 @@ export {
   NetworkClientSystem,
   NetworkIdentity,
   StateMachine,
-  // States,
   Tag,
   Lifetime,
   Script,
