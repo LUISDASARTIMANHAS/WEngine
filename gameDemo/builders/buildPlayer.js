@@ -1,37 +1,27 @@
-import { Entity, Transform, Sprite, Collider, Tag, KeyboardMovement } from "../../engine/init.js";
+import { buildPlayer2D } from "../../engine/init.js";
 import { Health } from "../components/Health.js";
 import { Weapon } from "../components/Weapon.js";
 import { Team } from "../components/Team.js";
 import { KeyboardShooter } from "../behaviours/KeyboardShooter.js";
 
 /**
- * Cria e configura a entidade player.
+ * Cria e configura a entidade player usando o builder padrão `buildPlayer2D` da engine.
  * @param {object} [options={}]
- * @param {number} [options.x=100]
- * @param {number} [options.y=100]
- * @param {number} [options.width=32]
- * @param {number} [options.height=32]
- * @param {number} [options.health=100]
- * @param {number} [options.speed=180]
- * @param {number} [options.damage=20]
- * @param {number} [options.fireRate=0.25]
- * @param {number} [options.projectileSpeed=450]
- * @param {string} [options.color="#3b82f6"]
- * @param {string[]} [options.fireKeys=[" "]]
- * @returns {Entity}
+ * @returns {import("../../engine/core/Entity.js").Entity}
  */
 export function buildPlayer(options = {}) {
-  return new Entity("Player")
-    .add(
-      new Transform(
-        options.x ?? 100,
-        options.y ?? 100,
-        options.width ?? 32,
-        options.height ?? 32,
-      ),
-    )
-    .add(new Sprite(options.color ?? "#3b82f6"))
-    .add(new Collider(false))
+  const player = buildPlayer2D({
+    name: "Player",
+    x: options.x ?? 100,
+    y: options.y ?? 100,
+    width: options.width ?? 32,
+    height: options.height ?? 32,
+    color: options.color ?? "#3b82f6",
+    speed: options.speed ?? 180,
+    useGravity: false,
+  });
+
+  return player
     .add(new Health(options.health ?? 100))
     .add(
       new Weapon({
@@ -41,12 +31,6 @@ export function buildPlayer(options = {}) {
       }),
     )
     .add(new Team("player"))
-    .add(new Tag("player"))
-    .add(
-      new KeyboardMovement({
-        speed: options.speed ?? 180,
-      }),
-    )
     .add(
       new KeyboardShooter({
         fireKeys: options.fireKeys ?? [" "],

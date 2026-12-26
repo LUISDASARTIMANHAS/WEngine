@@ -13,6 +13,7 @@ import { EngineConfig } from "./core/EngineConfig.js";
 // ==================== SUBSISTEMAS ====================
 import { InputSystem } from "./input/InputSystem.js";
 import { ErrorDisplaySystem } from "./debug/ErrorDisplaySystem.js";
+import { CoordinateDisplaySystem } from "./debug/CoordinateDisplaySystem.js";
 import { EntityFactory } from "./factories/EntityFactory.js";
 import {
   buildMaterialEntity3D,
@@ -92,6 +93,7 @@ export {
   EngineConfig,
   InputSystem,
   ErrorDisplaySystem,
+  CoordinateDisplaySystem,
   EntityFactory,
   buildMaterialEntity3D,
   buildWater3D,

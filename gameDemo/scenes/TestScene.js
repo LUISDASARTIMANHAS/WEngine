@@ -35,6 +35,17 @@ export class TestScene extends Scene {
     this.addEntity(player);
 
     this.#createStandardEngineShowcase();
+    this.generateTerrain({
+      mode: "2d",
+      x: 1024,
+      y: 1024,
+      blockSize: 48,
+      rockLevel: 160,
+      treeChance: 0.2,
+      seed: 108,
+      origin: { x: 640, y: 420 },
+      worldBounds: false,
+    });
     this.#createWorldBounds();
     this.#createInternalWalls();
     this.#createFactories();

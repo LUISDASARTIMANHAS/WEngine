@@ -1,4 +1,4 @@
-import { Script, Transform } from "../../engine/init.js";
+import { Script, Transform, AIBehaviour2D } from "../../engine/init.js";
 import { Health } from "../components/Health.js";
 import { Weapon } from "../components/Weapon.js";
 
@@ -77,7 +77,7 @@ export class EnemyAI extends Script {
     const directionX = dx / length;
     const directionY = dy / length;
 
-    if (distance > this.stopDistance) {
+    if (distance > this.stopDistance && !this.entity.getComponent(AIBehaviour2D)) {
       transform.x += directionX * this.speed * deltaTime;
       transform.y += directionY * this.speed * deltaTime;
     }

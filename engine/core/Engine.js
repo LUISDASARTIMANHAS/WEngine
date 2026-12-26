@@ -18,6 +18,7 @@ import { registerDefaultActorBuilders2D } from "../factories/builders/actorBuild
 import { registerDefaultActorBuilders3D } from "../factories/builders/actorBuilders3D.js";
 import { generateTerrain } from "../factories/TerrainGenerator.js";
 import { ErrorDisplaySystem } from "../debug/ErrorDisplaySystem.js";
+import { CoordinateDisplaySystem } from "../debug/CoordinateDisplaySystem.js";
 
 /**
  * Núcleo principal da engine.
@@ -158,6 +159,14 @@ export class Engine {
      * @type {ErrorDisplaySystem}
      */
     this.errorDisplaySystem = new ErrorDisplaySystem();
+
+    /**
+     * Sistema padrão de exibição de coordenadas na tela.
+     * @type {CoordinateDisplaySystem}
+     */
+    this.coordinateDisplaySystem = new CoordinateDisplaySystem({
+      visible: options.showCoordinates !== false,
+    });
     this.errorDisplaySystem.setLogger(this.logger);
 
     this.logger.onLog = (entry) => {
@@ -342,6 +351,7 @@ export class Engine {
     const cleanupEnd = performance.now();
 
     const debugStart = performance.now();
+    this.coordinateDisplaySystem?.update(this);
     this.onDebug(this);
     const debugEnd = performance.now();
 
@@ -416,5 +426,14 @@ export class Engine {
    */
   setLogLevelEnabled(level, enabled) {
     this.logger.setLevelEnabled(level, enabled);
+  }
+
+  /**
+   * Exibe ou oculta o painel padrão de coordenadas na tela.
+   * @param {boolean} visible
+   * @returns {void}
+   */
+  setCoordinatesVisible(visible) {
+    this.coordinateDisplaySystem?.setVisible(visible);
   }
 }

@@ -1,29 +1,22 @@
-import { Entity, Transform, Sprite, Collider, Tag } from "../../engine/init.js";
+import { Tag } from "../../engine/init.js";
+import { buildRock2D } from "../../engine/factories/builders/materialBuilders2D.js";
 import { Team } from "../components/Team.js";
 
 /**
- * Cria e configura uma parede.
+ * Cria e configura uma parede usando o material padrão de rocha da engine.
  * @param {object} [options={}]
- * @param {string} [options.name="Wall"]
- * @param {number} [options.x=0]
- * @param {number} [options.y=0]
- * @param {number} [options.width=50]
- * @param {number} [options.height=50]
- * @param {string} [options.color="#6b7280"]
- * @returns {Entity}
+ * @returns {import("../../engine/core/Entity.js").Entity}
  */
 export function buildWall(options = {}) {
-  return new Entity(options.name ?? "Wall")
-    .add(
-      new Transform(
-        options.x ?? 0,
-        options.y ?? 0,
-        options.width ?? 50,
-        options.height ?? 50,
-      ),
-    )
-    .add(new Sprite(options.color ?? "#6b7280"))
-    .add(new Collider(true))
+  return buildRock2D({
+    name: options.name ?? "Wall",
+    x: options.x ?? 0,
+    y: options.y ?? 0,
+    width: options.width ?? 50,
+    height: options.height ?? 50,
+    isStatic: true,
+    materialOverrides: options.color ? { color: options.color } : {},
+  })
     .add(new Tag("wall"))
     .add(new Team("neutral"));
 }
