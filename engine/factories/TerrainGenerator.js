@@ -3,6 +3,13 @@
  * (`agua`, `terra`, `areia`, `grama`, `rocha`, `arvore`) via `EntityFactory`.
  */
 
+import { Entity } from "../core/Entity.js";
+import { Tag } from "../components/Tag.js";
+import { Transform2D } from "../2d/components/Transform2D.js";
+import { Collider2D } from "../2d/components/Collider2D.js";
+import { Transform3D } from "../3d/components/Transform3D.js";
+import { Collider3D } from "../3d/components/Collider3D.js";
+
 /**
  * Hash determinístico 2D para value noise.
  * @param {number} ix
@@ -64,6 +71,120 @@ function fbm2D(x, z, seed, scale) {
 }
 
 /**
+ * Cria 4 paredes invisíveis estáticas ao redor do terreno 3D para impedir que entidades saiam do mapa.
+ * @param {import("../../core/Scene.js").Scene} scene
+ * @param {object} bounds
+ * @returns {Array<Entity>}
+ */
+function createTerrainBounds3D(scene, { minX, maxX, minZ, maxZ, baseY, wallHeight, thickness }) {
+  const totalWidth = maxX - minX;
+  const totalDepth = maxZ - minZ;
+  const centerX = (minX + maxX) / 2;
+  const centerZ = (minZ + maxZ) / 2;
+  const centerY = baseY + wallHeight / 2;
+
+  const specs = [
+    {
+      name: "Terrain3D_BoundWest",
+      x: minX - thickness / 2,
+      z: centerZ,
+      width: thickness,
+      depth: totalDepth + thickness * 2,
+    },
+    {
+      name: "Terrain3D_BoundEast",
+      x: maxX + thickness / 2,
+      z: centerZ,
+      width: thickness,
+      depth: totalDepth + thickness * 2,
+    },
+    {
+      name: "Terrain3D_BoundNorth",
+      x: centerX,
+      z: minZ - thickness / 2,
+      width: totalWidth + thickness * 2,
+      depth: thickness,
+    },
+    {
+      name: "Terrain3D_BoundSouth",
+      x: centerX,
+      z: maxZ + thickness / 2,
+      width: totalWidth + thickness * 2,
+      depth: thickness,
+    },
+  ];
+
+  return specs.map((spec) => {
+    const bound = new Entity(spec.name);
+    bound.add(new Transform3D(spec.x, centerY, spec.z));
+    bound.add(new Collider3D({
+      width: spec.width,
+      height: wallHeight,
+      depth: spec.depth,
+      isStatic: true,
+    }));
+    bound.add(new Tag("world_bound"));
+    scene.addEntity(bound);
+    return bound;
+  });
+}
+
+/**
+ * Cria 4 paredes invisíveis estáticas ao redor do terreno 2D para impedir que entidades saiam do mapa.
+ * @param {import("../../core/Scene.js").Scene} scene
+ * @param {object} bounds
+ * @returns {Array<Entity>}
+ */
+function createTerrainBounds2D(scene, { minX, maxX, minY, maxY, thickness }) {
+  const totalWidth = maxX - minX;
+  const totalHeight = maxY - minY;
+
+  const specs = [
+    {
+      name: "Terrain2D_BoundLeft",
+      x: minX - thickness,
+      y: minY - thickness,
+      width: thickness,
+      height: totalHeight + thickness * 2,
+    },
+    {
+      name: "Terrain2D_BoundRight",
+      x: maxX,
+      y: minY - thickness,
+      width: thickness,
+      height: totalHeight + thickness * 2,
+    },
+    {
+      name: "Terrain2D_BoundTop",
+      x: minX - thickness,
+      y: minY - thickness,
+      width: totalWidth + thickness * 2,
+      height: thickness,
+    },
+    {
+      name: "Terrain2D_BoundBottom",
+      x: minX - thickness,
+      y: maxY,
+      width: totalWidth + thickness * 2,
+      height: thickness,
+    },
+  ];
+
+  return specs.map((spec) => {
+    const bound = new Entity(spec.name);
+    bound.add(new Transform2D(spec.x, spec.y, spec.width, spec.height));
+    bound.add(new Collider2D({
+      width: spec.width,
+      height: spec.height,
+      isStatic: true,
+    }));
+    bound.add(new Tag("world_bound"));
+    scene.addEntity(bound);
+    return bound;
+  });
+}
+
+/**
  * Gera terreno 3D procedural com os 6 materiais padrão da engine.
  * @param {import("../EntityFactory.js").EntityFactory} factory
  * @param {import("../../core/Scene.js").Scene} scene
@@ -82,6 +203,8 @@ function generateTerrain3D(factory, scene, options = {}) {
     treeChance = 0.1,
     seed = 42,
     origin = { x: 0, y: 0, z: 0 },
+    worldBounds = true,
+    boundThickness = Math.max(blockSize, 2),
   } = options;
 
   const created = [];
@@ -181,6 +304,26 @@ function generateTerrain3D(factory, scene, options = {}) {
     }
   }
 
+  if (worldBounds) {
+    const minX = startX - blockSize / 2;
+    const maxX = minX + width * blockSize;
+    const minZ = startZ - blockSize / 2;
+    const maxZ = minZ + depth * blockSize;
+    const wallHeight = Math.max(maxHeight * blockSize * 4, blockSize * 12);
+
+    created.push(
+      ...createTerrainBounds3D(scene, {
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+        baseY,
+        wallHeight,
+        thickness: boundThickness,
+      })
+    );
+  }
+
   return created;
 }
 
@@ -203,6 +346,9 @@ function generateTerrain2D(factory, scene, options = {}) {
     treeChance = 0.15,
     seed = 42,
     origin = { x: 0, y: 480 },
+    worldBounds = true,
+    boundThickness = Math.max(blockSize, 64),
+    skyHeight = Math.max(maxHeight * blockSize * 3, 600),
   } = options;
 
   const created = [];
@@ -274,6 +420,23 @@ function generateTerrain2D(factory, scene, options = {}) {
       scene.addEntity(tree);
       created.push(tree);
     }
+  }
+
+  if (worldBounds) {
+    const minX = startX;
+    const maxX = startX + columns * blockSize;
+    const minY = baseY - maxHeight * blockSize - skyHeight;
+    const maxY = baseY + Math.max(1, subsurfaceRows) * blockSize;
+
+    created.push(
+      ...createTerrainBounds2D(scene, {
+        minX,
+        maxX,
+        minY,
+        maxY,
+        thickness: boundThickness,
+      })
+    );
   }
 
   return created;
