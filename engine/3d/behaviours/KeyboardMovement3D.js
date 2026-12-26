@@ -2,8 +2,8 @@ import { Component } from "../../core/Component.js";
 import { Transform3D } from "../components/Transform3D.js";
 import { Velocity3D } from "../components/Velocity3D.js";
 import { Collider3D } from "../components/Collider3D.js";
-import { InputSystem } from "../../systems/InputSystem.js";
-import { Vector3 } from "../utils/Math3D.js";
+import { InputSystem } from "../../input/InputSystem.js";
+import { Vector3 } from "../../math/Math3D.js";
 
 /**
  * Comportamento de movimentação 3D por teclado com física (WASD / Setas + ESPAÇO para pular).

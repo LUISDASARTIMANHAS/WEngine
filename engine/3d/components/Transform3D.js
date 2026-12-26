@@ -1,5 +1,5 @@
 import { Component } from "../../core/Component.js";
-import { Vector3, Matrix4 } from "../utils/Math3D.js";
+import { Vector3, Matrix4 } from "../../math/Math3D.js";
 
 /**
  * Componente de Transformação 3D (Posição, Rotação em radianos e Escala).

@@ -4,7 +4,7 @@ import { Light3D } from "../components/Light3D.js";
 import { Material3D } from "../components/Material3D.js";
 import { ParticleSystem3D } from "../components/ParticleSystem3D.js";
 import { Skybox3D } from "../components/Skybox3D.js";
-import { Vector3 } from "../utils/Math3D.js";
+import { Vector3 } from "../../math/Math3D.js";
 
 /**
  * Shader de Vértices WebGL Avançado (Posição, Normal, UV).

@@ -1,4 +1,4 @@
-import { Vector3 } from "../utils/Math3D.js";
+import { Vector3 } from "../../math/Math3D.js";
 
 /**
  * Controle de Câmera 3D Interativo via Mouse (Orbita, Panorâmica e Zoom).

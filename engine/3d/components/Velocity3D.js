@@ -1,5 +1,5 @@
 import { Component } from "../../core/Component.js";
-import { Vector3 } from "../utils/Math3D.js";
+import { Vector3 } from "../../math/Math3D.js";
 
 /**
  * Componente de Velocidade 3D com Física Básica.

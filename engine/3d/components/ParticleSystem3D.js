@@ -1,5 +1,5 @@
 import { Component } from "../../core/Component.js";
-import { Vector3 } from "../utils/Math3D.js";
+import { Vector3 } from "../../math/Math3D.js";
 
 class Particle3D {
   constructor() {

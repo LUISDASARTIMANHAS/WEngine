@@ -1,9 +1,11 @@
-import { Engine } from "../engine/core/Engine.js";
-import { InputSystem } from "../engine/systems/InputSystem.js";
+import { Engine, InputSystem, Engine2D } from "../engine/index.js";
 import { TestScene } from "./scenes/TestScene.js";
-import { Transform } from "../engine/components/Transform.js";
-import { Health } from "../engine/components/Health.js";
+import { Health } from "./components/Health.js";
+import { DamageSystem } from "./systems/DamageSystem.js";
+import { MinimapSystem } from "./systems/MinimapSystem.js";
 import { registerDemoBuilders } from "./registerDemoBuilders.js";
+
+const { Transform } = Engine2D;
 
 const canvas = document.getElementById("gameCanvas");
 const debugFps = document.getElementById("debug-fps");
@@ -20,12 +22,15 @@ registerDemoBuilders(engine);
 
 const scene = new TestScene();
 
-engine.setMinimap(minimapCanvas, {
-  worldWidth: scene.mapWidth,
-  worldHeight: scene.mapHeight,
-  minEntitySize: 2,
-  useSpriteColor: true,
-});
+engine.registerSystem(new DamageSystem());
+engine.registerSystem(
+  new MinimapSystem(minimapCanvas, {
+    worldWidth: scene.mapWidth,
+    worldHeight: scene.mapHeight,
+    minEntitySize: 2,
+    useSpriteColor: true,
+  })
+);
 
 engine.setScene(scene);
 

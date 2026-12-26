@@ -1,4 +1,4 @@
-import { Vector3, Matrix4 } from "../utils/Math3D.js";
+import { Vector3, Matrix4 } from "../../math/Math3D.js";
 import { Transform3D } from "../components/Transform3D.js";
 
 /**

@@ -1,17 +1,15 @@
-import { Camera } from "./Camera.js";
-import { Camera3D } from "./Camera3D.js";
-import { RenderSystem } from "../systems/RenderSystem.js";
-import { RenderSystem3D } from "../systems/RenderSystem3D.js";
-import { CollisionSystem } from "../systems/CollisionSystem.js";
-import { CollisionSystem3D } from "../systems/CollisionSystem3D.js";
+import { Camera2D } from "../2d/core/Camera2D.js";
+import { RenderSystem2D } from "../2d/systems/RenderSystem2D.js";
+import { CollisionSystem2D } from "../2d/systems/CollisionSystem2D.js";
+import { Camera3D } from "../3d/core/Camera3D.js";
+import { RenderSystem3D } from "../3d/systems/RenderSystem3D.js";
+import { CollisionSystem3D } from "../3d/systems/CollisionSystem3D.js";
 import { PhysicsSystem3D } from "../3d/systems/PhysicsSystem3D.js";
-import { DamageSystem } from "../systems/DamageSystem.js";
 import { CleanupSystem } from "../systems/CleanupSystem.js";
 import { Time } from "../utils/Time.js";
 import { Logger } from "../utils/Logger.js";
 import { EntityFactory } from "../factories/EntityFactory.js";
-import { MinimapSystem } from "../systems/MinimapSystem.js";
-import { ErrorDisplaySystem } from "../systems/ErrorDisplaySystem.js";
+import { ErrorDisplaySystem } from "../debug/ErrorDisplaySystem.js";
 
 /**
  * Núcleo principal da engine.
@@ -66,10 +64,10 @@ export class Engine {
     this.currentScene = null;
 
     /**
-     * Sistema de minimapa.
-     * @type {MinimapSystem|null}
+     * Sistemas customizados registrados pelo jogo (ex: DamageSystem, MinimapSystem).
+     * @type {Array<{update?:Function, process?:Function, render?:Function}>}
      */
-    this.minimapSystem = null;
+    this.customSystems = [];
 
     /**
      * Controle de execução.
@@ -85,13 +83,7 @@ export class Engine {
 
     /**
      * Métricas de performance do último frame.
-     * @type {{mode:string,sceneName:string,entityCount:number,fps:number,deltaTime:number,totalFrameMs:number,updateMs:number,physicsMs:number,collisionMs:number,damageMs:number,cameraMs:number,renderMs:number,cleanupMs:number,debugMs:number}|null}
-     */
-    this.lastPerformanceMetrics = null;
-
-    /**
-     * Métricas de performance do último frame.
-     * @type {{fps:number, deltaTime:number, totalFrameMs:number, updateMs:number, physicsMs:number, collisionMs:number, damageMs:number, cameraMs:number, renderMs:number, cleanupMs:number, debugMs:number}|null}
+     * @type {{mode:string,sceneName:string,entityCount:number,fps:number,deltaTime:number,totalFrameMs:number,updateMs:number,physicsMs:number,collisionMs:number,customSystemsMs:number,cameraMs:number,renderMs:number,cleanupMs:number,debugMs:number}|null}
      */
     this.lastPerformanceMetrics = null;
 
@@ -108,7 +100,7 @@ export class Engine {
     /**
      * Câmeras.
      */
-    this.camera = new Camera();
+    this.camera = new Camera2D();
     this.camera.width = canvas.width;
     this.camera.height = canvas.height;
 
@@ -120,13 +112,13 @@ export class Engine {
     /**
      * Sistemas de renderização.
      */
-    this.renderSystem = this.ctx ? new RenderSystem(this.ctx, this.camera) : null;
+    this.renderSystem = this.ctx ? new RenderSystem2D(this.ctx, this.camera) : null;
     this.renderSystem3D = this.gl ? new RenderSystem3D(this.gl, this.camera3D) : null;
 
     /**
      * Sistemas de colisão.
      */
-    this.collisionSystem = new CollisionSystem();
+    this.collisionSystem = new CollisionSystem2D();
     this.collisionSystem3D = new CollisionSystem3D();
 
     /**
@@ -134,12 +126,6 @@ export class Engine {
      * @type {PhysicsSystem3D}
      */
     this.physicsSystem3D = new PhysicsSystem3D();
-
-    /**
-     * Sistema de dano.
-     * @type {DamageSystem}
-     */
-    this.damageSystem = new DamageSystem();
 
     /**
      * Sistema de limpeza.
@@ -179,13 +165,23 @@ export class Engine {
   }
 
   /**
-   * Define o minimapa da engine.
-   * @param {HTMLCanvasElement} canvas
-   * @param {object} [options={}]
+   * Registra um sistema customizado no pipeline da engine.
+   * @param {{update?:(scene:import("./Scene.js").Scene, deltaTime:number)=>void, process?:(scene:import("./Scene.js").Scene, deltaTime:number)=>void, render?:(scene:import("./Scene.js").Scene, camera:any)=>void}} system
    * @returns {void}
    */
-  setMinimap(canvas, options = {}) {
-    this.minimapSystem = new MinimapSystem(canvas, options);
+  registerSystem(system) {
+    if (system && !this.customSystems.includes(system)) {
+      this.customSystems.push(system);
+    }
+  }
+
+  /**
+   * Remove um sistema customizado do pipeline da engine.
+   * @param {object} system
+   * @returns {void}
+   */
+  unregisterSystem(system) {
+    this.customSystems = this.customSystems.filter((s) => s !== system);
   }
 
   /**
@@ -256,9 +252,6 @@ export class Engine {
     if (!this.isRunning || !this.currentScene) {
       return;
     }
-    if (this.minimapSystem && this.mode === "2d") {
-      this.minimapSystem.render(this.currentScene, this.camera);
-    }
 
     const frameStart = performance.now();
     const deltaTime = this.time.update(currentTime);
@@ -281,9 +274,15 @@ export class Engine {
     }
     const collisionEnd = performance.now();
 
-    const damageStart = performance.now();
-    this.damageSystem.process(this.currentScene);
-    const damageEnd = performance.now();
+    const customSystemsStart = performance.now();
+    for (const system of this.customSystems) {
+      if (typeof system.process === "function") {
+        system.process(this.currentScene, deltaTime);
+      } else if (typeof system.update === "function") {
+        system.update(this.currentScene, deltaTime);
+      }
+    }
+    const customSystemsEnd = performance.now();
 
     const cameraStart = performance.now();
     if (this.mode === "3d") {
@@ -298,6 +297,12 @@ export class Engine {
       this.renderSystem3D.render(this.currentScene);
     } else if (this.renderSystem) {
       this.renderSystem.render(this.currentScene);
+    }
+    const activeCamera = this.mode === "3d" ? this.camera3D : this.camera;
+    for (const system of this.customSystems) {
+      if (typeof system.render === "function") {
+        system.render(this.currentScene, activeCamera);
+      }
     }
     const renderEnd = performance.now();
 
@@ -321,7 +326,7 @@ export class Engine {
       updateMs: Number((updateEnd - updateStart).toFixed(3)),
       physicsMs: Number((physicsEnd - physicsStart).toFixed(3)),
       collisionMs: Number((collisionEnd - collisionStart).toFixed(3)),
-      damageMs: Number((damageEnd - damageStart).toFixed(3)),
+      customSystemsMs: Number((customSystemsEnd - customSystemsStart).toFixed(3)),
       cameraMs: Number((cameraEnd - cameraStart).toFixed(3)),
       renderMs: Number((renderEnd - renderStart).toFixed(3)),
       cleanupMs: Number((cleanupEnd - cleanupStart).toFixed(3)),
