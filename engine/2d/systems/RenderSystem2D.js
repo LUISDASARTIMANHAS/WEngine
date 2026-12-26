@@ -3,6 +3,7 @@ import { Sprite } from "../components/Sprite.js";
 
 /**
  * Sistema de renderização 2D via Canvas.
+ * Suporta retângulos/cubos, círculos, triângulos, prismas, paralelepípedos e cilindros 2D.
  */
 export class RenderSystem2D {
   /**
@@ -36,20 +37,136 @@ export class RenderSystem2D {
         continue;
       }
 
-      const width = sprite.width ?? transform.width;
-      const height = sprite.height ?? transform.height;
+      const width = (sprite.width ?? transform.width) * transform.scaleX;
+      const height = (sprite.height ?? transform.height) * transform.scaleY;
 
       if (!this.isInCamera(transform, width, height)) {
         continue;
       }
 
-      this.ctx.fillStyle = sprite.color;
-      this.ctx.fillRect(
-        transform.x - this.camera.x,
-        transform.y - this.camera.y,
-        width * transform.scaleX,
-        height * transform.scaleY
-      );
+      const screenX = transform.x - this.camera.x;
+      const screenY = transform.y - this.camera.y;
+
+      this.drawShape(sprite, screenX, screenY, width, height, transform.rotation);
+    }
+  }
+
+  /**
+   * Desenha a forma geométrica configurada no Sprite.
+   * @param {Sprite} sprite
+   * @param {number} x
+   * @param {number} y
+   * @param {number} width
+   * @param {number} height
+   * @param {number} [rotation=0]
+   * @returns {void}
+   */
+  drawShape(sprite, x, y, width, height, rotation = 0) {
+    const ctx = this.ctx;
+    const shape = sprite.shape || "rect";
+
+    ctx.fillStyle = sprite.color;
+
+    if (rotation !== 0) {
+      const cx = x + width / 2;
+      const cy = y + height / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation);
+      this.#renderShapePath(ctx, shape, -width / 2, -height / 2, width, height, sprite);
+      ctx.restore();
+      return;
+    }
+
+    this.#renderShapePath(ctx, shape, x, y, width, height, sprite);
+  }
+
+  /**
+   * @private
+   */
+  #renderShapePath(ctx, shape, x, y, width, height, sprite) {
+    if (shape === "circle") {
+      const radius = Math.min(width, height) / 2;
+      ctx.beginPath();
+      ctx.arc(x + width / 2, y + height / 2, radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (sprite.strokeColor) {
+        ctx.strokeStyle = sprite.strokeColor;
+        ctx.lineWidth = sprite.lineWidth;
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (shape === "triangle") {
+      ctx.beginPath();
+      ctx.moveTo(x + width / 2, y);
+      ctx.lineTo(x + width, y + height);
+      ctx.lineTo(x, y + height);
+      ctx.closePath();
+      ctx.fill();
+      if (sprite.strokeColor) {
+        ctx.strokeStyle = sprite.strokeColor;
+        ctx.lineWidth = sprite.lineWidth;
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (shape === "prism") {
+      const inset = width * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(x + inset, y);
+      ctx.lineTo(x + width - inset, y);
+      ctx.lineTo(x + width, y + height);
+      ctx.lineTo(x, y + height);
+      ctx.closePath();
+      ctx.fill();
+      if (sprite.strokeColor) {
+        ctx.strokeStyle = sprite.strokeColor;
+        ctx.lineWidth = sprite.lineWidth;
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (shape === "cylinder") {
+      const capHeight = Math.max(4, Math.min(height * 0.22, 14));
+      const rx = width / 2;
+      const ry = capHeight / 2;
+      const cx = x + rx;
+
+      // Corpo do cilindro
+      ctx.fillRect(x, y + ry, width, height - capHeight);
+
+      // Base inferior
+      ctx.beginPath();
+      ctx.ellipse(cx, y + height - ry, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tampa superior (levemente mais clara via alpha overlay)
+      ctx.beginPath();
+      ctx.ellipse(cx, y + ry, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+      ctx.fill();
+      ctx.restore();
+
+      if (sprite.strokeColor) {
+        ctx.strokeStyle = sprite.strokeColor;
+        ctx.lineWidth = sprite.lineWidth;
+        ctx.stroke();
+      }
+      return;
+    }
+
+    // Padrão: rect / square / cube / parallelepiped
+    ctx.fillRect(x, y, width, height);
+    if (sprite.strokeColor) {
+      ctx.strokeStyle = sprite.strokeColor;
+      ctx.lineWidth = sprite.lineWidth;
+      ctx.strokeRect(x, y, width, height);
     }
   }
 

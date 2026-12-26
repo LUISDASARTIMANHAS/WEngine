@@ -34,11 +34,39 @@ export class TestScene extends Scene {
 
     this.addEntity(player);
 
+    this.#createStandardEngineShowcase();
     this.#createWorldBounds();
     this.#createInternalWalls();
     this.#createFactories();
 
     this.engine.camera.target = player;
+  }
+
+  /**
+   * Adiciona na área inicial uma amostra dos atores e formas geométricas padrão da engine 2D.
+   * @returns {void}
+   */
+  #createStandardEngineShowcase() {
+    const { entityFactory } = this.engine;
+
+    // Aliado com IA, inimigo sem IA e inimigo com IA nativos da engine
+    this.addEntity(entityFactory.create("aliado2d", { name: "Aliado2D", x: 240, y: 260 }));
+    this.addEntity(entityFactory.create("inimigo2d", { name: "Inimigo2D_SemIA", x: 460, y: 240 }));
+    this.addEntity(entityFactory.create("inimigo_ia2d", { name: "Inimigo2D_ComIA", x: 540, y: 320 }));
+
+    // As 6 formas geométricas padrão 2D com colisão e física
+    const shapeTypes = [
+      { type: "cubo2d", x: 180, y: 420 },
+      { type: "triangulo2d", x: 250, y: 420 },
+      { type: "circulo2d", x: 320, y: 420 },
+      { type: "prisma2d", x: 390, y: 420 },
+      { type: "paralelepipedo2d", x: 470, y: 420 },
+      { type: "cilindro2d", x: 580, y: 410 },
+    ];
+
+    for (const spec of shapeTypes) {
+      this.addEntity(entityFactory.create(spec.type, spec));
+    }
   }
 
   /**

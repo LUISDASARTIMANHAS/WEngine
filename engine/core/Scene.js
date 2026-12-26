@@ -61,6 +61,18 @@ export class Scene {
   }
 
   /**
+   * Gera terreno procedural diretamente nesta cena usando os 6 materiais padrão da engine.
+   * @param {object} [options={}]
+   * @returns {Array<import("./Entity.js").Entity>}
+   */
+  generateTerrain(options = {}) {
+    if (!this.engine) {
+      throw new Error("Scene.generateTerrain requer que a cena esteja vinculada a uma Engine.");
+    }
+    return this.engine.generateTerrain(this, options);
+  }
+
+  /**
    * Busca entidade pelo nome.
    * @param {string} name
    * @returns {import("./Entity.js").Entity|null}

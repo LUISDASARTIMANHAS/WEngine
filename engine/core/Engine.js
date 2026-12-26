@@ -1,6 +1,8 @@
 import { Camera2D } from "../2d/core/Camera2D.js";
 import { RenderSystem2D } from "../2d/systems/RenderSystem2D.js";
+import { PhysicsSystem2D } from "../2d/systems/PhysicsSystem2D.js";
 import { CollisionSystem2D } from "../2d/systems/CollisionSystem2D.js";
+import { PhysicsSystem2D } from "../2d/systems/PhysicsSystem2D.js";
 import { Camera3D } from "../3d/core/Camera3D.js";
 import { RenderSystem3D } from "../3d/systems/RenderSystem3D.js";
 import { CollisionSystem3D } from "../3d/systems/CollisionSystem3D.js";
@@ -9,7 +11,13 @@ import { CleanupSystem } from "../systems/CleanupSystem.js";
 import { Time } from "../utils/Time.js";
 import { Logger } from "../utils/Logger.js";
 import { EntityFactory } from "../factories/EntityFactory.js";
+import { registerDefaultMaterialBuilders2D } from "../factories/builders/materialBuilders2D.js";
 import { registerDefaultMaterialBuilders3D } from "../factories/builders/materialBuilders3D.js";
+import { registerDefaultShapeBuilders2D } from "../factories/builders/shapeBuilders2D.js";
+import { registerDefaultShapeBuilders3D } from "../factories/builders/shapeBuilders3D.js";
+import { registerDefaultActorBuilders2D } from "../factories/builders/actorBuilders2D.js";
+import { registerDefaultActorBuilders3D } from "../factories/builders/actorBuilders3D.js";
+import { generateTerrain } from "../factories/TerrainGenerator.js";
 import { ErrorDisplaySystem } from "../debug/ErrorDisplaySystem.js";
 
 /**
@@ -123,9 +131,10 @@ export class Engine {
     this.collisionSystem3D = new CollisionSystem3D();
 
     /**
-     * Sistema de física 3D.
-     * @type {PhysicsSystem3D}
+     * Sistemas de física 2D e 3D.
      */
+    this.physicsSystem2D = new PhysicsSystem2D();
+    this.physicsSystem2D = new PhysicsSystem2D();
     this.physicsSystem3D = new PhysicsSystem3D();
 
     /**
@@ -135,11 +144,16 @@ export class Engine {
     this.cleanupSystem = new CleanupSystem();
 
     /**
-     * Fábrica de entidades com os 6 materiais padrão (água, terra, areia, grama, rocha, árvore) pré-registrados.
+     * Fábrica de entidades com os 6 materiais padrão (água, terra, areia, grama, rocha, árvore) pré-registrados para 2D e 3D.
      * @type {EntityFactory}
      */
     this.entityFactory = new EntityFactory(this.logger);
     registerDefaultMaterialBuilders3D(this.entityFactory);
+    registerDefaultShapeBuilders2D(this.entityFactory, this.mode === "2d");
+    registerDefaultActorBuilders2D(this.entityFactory, this.mode === "2d");
+    registerDefaultShapeBuilders3D(this.entityFactory, this.mode === "3d");
+    registerDefaultActorBuilders3D(this.entityFactory, this.mode === "3d");
+    registerDefaultMaterialBuilders2D(this.entityFactory, this.mode !== "3d");
 
     /**
      * Sistema de exibição de erros na tela.
@@ -184,6 +198,20 @@ export class Engine {
    */
   unregisterSystem(system) {
     this.customSystems = this.customSystems.filter((s) => s !== system);
+  }
+
+  /**
+   * Gera terreno procedural na cena usando os 6 materiais padrão (água, terra, areia, grama, rocha, árvore).
+   * Aceita `generateTerrain(options)` ou `generateTerrain(scene, options)`.
+   * @param {import("./Scene.js").Scene|object} [sceneOrOptions]
+   * @param {object} [options={}]
+   * @returns {Array<import("./Entity.js").Entity>}
+   */
+  generateTerrain(sceneOrOptions, options = {}) {
+    const isScene = sceneOrOptions && Array.isArray(sceneOrOptions.entities);
+    const targetScene = isScene ? sceneOrOptions : this.currentScene;
+    const terrainOptions = isScene ? options : (sceneOrOptions || {});
+    return generateTerrain(this, targetScene, terrainOptions);
   }
 
   /**
@@ -265,6 +293,10 @@ export class Engine {
     const physicsStart = performance.now();
     if (this.mode === "3d") {
       this.physicsSystem3D.update(this.currentScene, deltaTime);
+    } else {
+      this.physicsSystem2D.update(this.currentScene, deltaTime);
+    } else {
+      this.physicsSystem2D.update(this.currentScene, deltaTime);
     }
     const physicsEnd = performance.now();
 

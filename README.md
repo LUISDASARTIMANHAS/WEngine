@@ -8,10 +8,10 @@ Atualmente na versão **0.0.3**, a WEngine oferece arquitetura **ECS (Entity-Com
 
 ## Principais recursos
 
-- **Arquitetura ECS limpa:** `Engine`, `Scene`, `Entity`, `Component` e `EntityFactory` extensível por *builders*.
-- **Renderização 2D (Canvas):** `Transform2D`, `Sprite`, `Collider2D`, `Camera2D`, `RenderSystem2D`, `CollisionSystem2D` e `MinimapSystem`.
+- **Arquitetura ECS limpa:** `Engine`, `Scene`, `Entity`, `Component`, `EntityFactory` extensível por *builders* e `generateTerrain` (geração procedural 2D/3D com os 6 materiais padrão).
+- **Renderização 2D (Canvas):** `Transform2D`, `Sprite` (retângulo, círculo, triângulo, prisma, cilindro), `Material2D`, `Collider2D` (AABB e Círculo), `Velocity2D`, `Camera2D`, `RenderSystem2D`, `PhysicsSystem2D`, `CollisionSystem2D` e `MinimapSystem`.
 - **Renderização 3D (WebGL nativo):** shaders GLSL **Blinn-Phong** com luz direcional, ambiente e pontual (`Light3D`), suporte a texturas UV, texturas procedurais e 6 materiais naturais pré-registrados na engine (`água`, `terra`, `areia`, `grama`, `rocha`, `árvore`) com colisão e física (`Material3D`, `Collider3D`, `PhysicsSystem3D`, `EntityFactory`).
-- **Primitivas 3D e modelos:** `Mesh3D` (cubo, plano, esfera, cilindro, toro) e parser nativo Wavefront `.obj` (`OBJLoader3D`).
+- **Primitivas e Builders padrão (2D e 3D):** `Mesh3D` (`createCube`, `createPlane`, `createPyramid`, `createSphere`, `createCylinder`, `createTorus`, `createParallelepiped`, `createPrism`, `createTriangle`, `createCircle`), parser `.obj` (`OBJLoader3D`) e builders pré-registrados na `EntityFactory` para `player`, `aliado` (com IA), `enemy` (sem IA), `enemy_ai` (com IA), `cubo`, `triangulo`, `circulo`, `prisma`, `paralelepipedo` e `cilindro` com colisão e física.
 - **Física e colisão 3D:** `PhysicsSystem3D`, `Velocity3D` (gravidade, forças, massa, drag), `Collider3D` e `CollisionSystem3D`.
 - **Câmera e interação 3D:** `Camera3D`, `OrbitControls3D` (mouse) e `Raycaster3D` (clique/seleção em cena).
 - **Efeitos e ambiente:** `ParticleSystem3D` (com `burst()`), `Skybox3D`, `Rotator3D` e `Floating3D`.

@@ -109,7 +109,20 @@ export class TestScene3D extends Scene {
       scene: this,
     }));
 
-    // 4. Jogador 3D
+    // 3.2 Terreno procedural automático usando os 6 materiais padrão
+    this.generateTerrain({
+      width: 10,
+      depth: 8,
+      blockSize: 2,
+      maxHeight: 4,
+      waterLevel: 2,
+      rockLevel: 4,
+      treeChance: 0.14,
+      seed: 108,
+      origin: { x: 0, y: 0, z: -20 },
+    });
+
+    // 4. Jogador 3D, Aliado (com IA) e Inimigos (sem IA e com IA)
     const player = factory.create("player3d", {
       name: "Player3D",
       x: 0,
@@ -118,6 +131,45 @@ export class TestScene3D extends Scene {
       color: [0.95, 0.25, 0.35, 1.0],
     });
     this.addEntity(player);
+
+    this.addEntity(factory.create("aliado3d", {
+      name: "Aliado3D_Padrao",
+      x: 2.5,
+      y: 0.75,
+      z: 7.5,
+    }));
+
+    this.addEntity(factory.create("inimigo3d", {
+      name: "Enemy3D_SemIA",
+      x: -4,
+      y: 0.75,
+      z: 4,
+    }));
+
+    this.addEntity(factory.create("inimigo_ia3d", {
+      name: "Enemy3D_ComIA",
+      x: 5,
+      y: 0.75,
+      z: 2,
+    }));
+
+    // 4.1 Amostra das 6 formas geométricas padrão 3D (com colisão e física)
+    const standardShapes3D = [
+      { type: "cubo3d", x: -7.5, y: 2.5, z: 3 },
+      { type: "triangulo3d", x: -5.0, y: 2.5, z: 3 },
+      { type: "circulo3d", x: -2.5, y: 2.5, z: 3 },
+      { type: "prisma3d", x: 0.0, y: 2.5, z: 1.5 },
+      { type: "paralelepipedo3d", x: 3.0, y: 2.5, z: 1.5 },
+      { type: "cilindro3d", x: 6.5, y: 2.5, z: 1.5 },
+    ];
+
+    for (const spec of standardShapes3D) {
+      this.addEntity(factory.create(spec.type, {
+        x: spec.x,
+        y: spec.y,
+        z: spec.z,
+      }));
+    }
 
     if (this.engine?.camera3D) {
       this.engine.camera3D.targetEntity = player;

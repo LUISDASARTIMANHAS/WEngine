@@ -24,6 +24,38 @@ import {
   buildTree3D,
   registerDefaultMaterialBuilders3D,
 } from "./factories/builders/materialBuilders3D.js";
+import {
+  buildCube2D,
+  buildTriangle2D,
+  buildCircle2D,
+  buildPrism2D,
+  buildParallelepiped2D,
+  buildCylinder2D,
+  registerDefaultShapeBuilders2D,
+} from "./factories/builders/shapeBuilders2D.js";
+import {
+  buildCube3D,
+  buildTriangle3D,
+  buildCircle3D,
+  buildPrism3D,
+  buildParallelepiped3D,
+  buildCylinder3D,
+  registerDefaultShapeBuilders3D,
+} from "./factories/builders/shapeBuilders3D.js";
+import {
+  buildPlayer2D,
+  buildAlly2D,
+  buildEnemy2D,
+  buildEnemyAI2D,
+  registerDefaultActorBuilders2D,
+} from "./factories/builders/actorBuilders2D.js";
+import {
+  buildPlayer3D,
+  buildAlly3D,
+  buildEnemy3D,
+  buildEnemyAI3D,
+  registerDefaultActorBuilders3D,
+} from "./factories/builders/actorBuilders3D.js";
 import { CleanupSystem } from "./systems/CleanupSystem.js";
 import { NetworkClientSystem } from "./network/NetworkClientSystem.js";
 import { NetworkIdentity } from "./network/NetworkIdentity.js";
@@ -69,6 +101,30 @@ export {
   buildRock3D,
   buildTree3D,
   registerDefaultMaterialBuilders3D,
+  buildCube2D,
+  buildTriangle2D,
+  buildCircle2D,
+  buildPrism2D,
+  buildParallelepiped2D,
+  buildCylinder2D,
+  registerDefaultShapeBuilders2D,
+  buildCube3D,
+  buildTriangle3D,
+  buildCircle3D,
+  buildPrism3D,
+  buildParallelepiped3D,
+  buildCylinder3D,
+  registerDefaultShapeBuilders3D,
+  buildPlayer2D,
+  buildAlly2D,
+  buildEnemy2D,
+  buildEnemyAI2D,
+  registerDefaultActorBuilders2D,
+  buildPlayer3D,
+  buildAlly3D,
+  buildEnemy3D,
+  buildEnemyAI3D,
+  registerDefaultActorBuilders3D,
   CleanupSystem,
   NetworkClientSystem,
   NetworkIdentity,

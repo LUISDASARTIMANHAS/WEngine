@@ -21,6 +21,7 @@ export { OrbitControls3D } from "./core/OrbitControls3D.js";
 export { Raycaster3D } from "./core/Raycaster3D.js";
 
 export { KeyboardMovement3D } from "./behaviours/KeyboardMovement3D.js";
+export { AIBehaviour3D } from "./behaviours/AIBehaviour3D.js";
 export { Rotator3D, Floating3D } from "./behaviours/Rotator3D.js";
 
 export { Vector3, Matrix4, Ray } from "../math/Math3D.js";

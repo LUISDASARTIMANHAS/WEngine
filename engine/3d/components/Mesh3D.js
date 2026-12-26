@@ -233,7 +233,7 @@ export class Mesh3D extends Component {
   }
 
   /**
-   * Cilindro 3D.
+   * Cilindro 3D fechado com tampas superior e inferior.
    */
   static createCylinder(radius = 1, height = 2, segments = 16, color = [0.9, 0.3, 0.3, 1.0]) {
     const vertices = [];
@@ -243,7 +243,7 @@ export class Mesh3D extends Component {
 
     const halfH = height / 2;
 
-    // Vértices do corpo
+    // Vértices do corpo lateral
     for (let i = 0; i <= segments; i++) {
       const angle = (i / segments) * Math.PI * 2;
       const x = Math.cos(angle);
@@ -271,6 +271,44 @@ export class Mesh3D extends Component {
       indices.push(p2, p4, p3);
     }
 
+    // Tampa superior
+    const topCenterIdx = vertices.length / 3;
+    vertices.push(0, halfH, 0);
+    normals.push(0, 1, 0);
+    uvs.push(0.5, 0.5);
+
+    for (let i = 0; i <= segments; i++) {
+      const angle = (i / segments) * Math.PI * 2;
+      const x = Math.cos(angle);
+      const z = Math.sin(angle);
+      vertices.push(x * radius, halfH, z * radius);
+      normals.push(0, 1, 0);
+      uvs.push(0.5 + x * 0.5, 0.5 + z * 0.5);
+    }
+
+    for (let i = 0; i < segments; i++) {
+      indices.push(topCenterIdx, topCenterIdx + 1 + i + 1, topCenterIdx + 1 + i);
+    }
+
+    // Tampa inferior
+    const bottomCenterIdx = vertices.length / 3;
+    vertices.push(0, -halfH, 0);
+    normals.push(0, -1, 0);
+    uvs.push(0.5, 0.5);
+
+    for (let i = 0; i <= segments; i++) {
+      const angle = (i / segments) * Math.PI * 2;
+      const x = Math.cos(angle);
+      const z = Math.sin(angle);
+      vertices.push(x * radius, -halfH, z * radius);
+      normals.push(0, -1, 0);
+      uvs.push(0.5 + x * 0.5, 0.5 + z * 0.5);
+    }
+
+    for (let i = 0; i < segments; i++) {
+      indices.push(bottomCenterIdx, bottomCenterIdx + 1 + i, bottomCenterIdx + 1 + i + 1);
+    }
+
     return new Mesh3D({
       vertices: new Float32Array(vertices),
       normals: new Float32Array(normals),
@@ -278,6 +316,138 @@ export class Mesh3D extends Component {
       indices: new Uint16Array(indices),
       color,
     });
+  }
+
+  /**
+   * Paralelepípedo 3D (caixa com largura, altura e profundidade independentes).
+   */
+  static createParallelepiped(width = 2, height = 1, depth = 1, color = [0.25, 0.7, 0.95, 1.0]) {
+    const hw = width / 2;
+    const hh = height / 2;
+    const hd = depth / 2;
+
+    const vertices = new Float32Array([
+      // Front
+      -hw, -hh,  hd,   hw, -hh,  hd,   hw,  hh,  hd,  -hw,  hh,  hd,
+      // Back
+      -hw, -hh, -hd,  -hw,  hh, -hd,   hw,  hh, -hd,   hw, -hh, -hd,
+      // Top
+      -hw,  hh, -hd,  -hw,  hh,  hd,   hw,  hh,  hd,   hw,  hh, -hd,
+      // Bottom
+      -hw, -hh, -hd,   hw, -hh, -hd,   hw, -hh,  hd,  -hw, -hh,  hd,
+      // Right
+       hw, -hh, -hd,   hw,  hh, -hd,   hw,  hh,  hd,   hw, -hh,  hd,
+      // Left
+      -hw, -hh, -hd,  -hw, -hh,  hd,  -hw,  hh,  hd,  -hw,  hh, -hd,
+    ]);
+
+    const normals = new Float32Array([
+       0,  0,  1,   0,  0,  1,   0,  0,  1,   0,  0,  1,
+       0,  0, -1,   0,  0, -1,   0,  0, -1,   0,  0, -1,
+       0,  1,  0,   0,  1,  0,   0,  1,  0,   0,  1,  0,
+       0, -1,  0,   0, -1,  0,   0, -1,  0,   0, -1,  0,
+       1,  0,  0,   1,  0,  0,   1,  0,  0,   1,  0,  0,
+      -1,  0,  0,  -1,  0,  0,  -1,  0,  0,  -1,  0,  0,
+    ]);
+
+    const uvs = new Float32Array([
+      0, 0,  1, 0,  1, 1,  0, 1,
+      1, 0,  1, 1,  0, 1,  0, 0,
+      0, 1,  0, 0,  1, 0,  1, 1,
+      1, 1,  0, 1,  0, 0,  1, 0,
+      1, 0,  1, 1,  0, 1,  0, 0,
+      0, 0,  1, 0,  1, 1,  0, 1,
+    ]);
+
+    const indices = new Uint16Array([
+       0,  1,  2,      0,  2,  3,
+       4,  5,  6,      4,  6,  7,
+       8,  9, 10,      8, 10, 11,
+      12, 13, 14,     12, 14, 15,
+      16, 17, 18,     16, 18, 19,
+      20, 21, 22,     20, 22, 23,
+    ]);
+
+    return new Mesh3D({ vertices, normals, uvs, indices, color });
+  }
+
+  /**
+   * Alias para paralelepípedo 3D.
+   */
+  static createBox(width = 1, height = 1, depth = 1, color = [0.25, 0.7, 0.95, 1.0]) {
+    return Mesh3D.createParallelepiped(width, height, depth, color);
+  }
+
+  /**
+   * Prisma Triangular 3D (faces frontal e traseira triangulares + 3 faces laterais).
+   */
+  static createPrism(width = 1.4, height = 1.4, depth = 1.4, color = [0.72, 0.38, 0.95, 1.0]) {
+    const hw = width / 2;
+    const hh = height / 2;
+    const hd = depth / 2;
+
+    // Vértices do triângulo no plano XY: topo (0, hh), esq (-hw, -hh), dir (hw, -hh)
+    const sideLen = Math.hypot(hw, height) || 1;
+    const nxSide = height / sideLen;
+    const nySide = hw / sideLen;
+
+    const vertices = new Float32Array([
+      // Front triangle (+Z)
+       0,  hh,  hd,  -hw, -hh,  hd,   hw, -hh,  hd,
+      // Back triangle (-Z)
+       0,  hh, -hd,   hw, -hh, -hd,  -hw, -hh, -hd,
+      // Right slope
+       0,  hh,  hd,   hw, -hh,  hd,   hw, -hh, -hd,   0,  hh, -hd,
+      // Left slope
+       0,  hh, -hd,  -hw, -hh, -hd,  -hw, -hh,  hd,   0,  hh,  hd,
+      // Bottom
+      -hw, -hh,  hd,  -hw, -hh, -hd,   hw, -hh, -hd,   hw, -hh,  hd,
+    ]);
+
+    const normals = new Float32Array([
+      // Front
+       0, 0, 1,   0, 0, 1,   0, 0, 1,
+      // Back
+       0, 0, -1,  0, 0, -1,  0, 0, -1,
+      // Right slope
+       nxSide, nySide, 0,  nxSide, nySide, 0,  nxSide, nySide, 0,  nxSide, nySide, 0,
+      // Left slope
+      -nxSide, nySide, 0, -nxSide, nySide, 0, -nxSide, nySide, 0, -nxSide, nySide, 0,
+      // Bottom
+       0, -1, 0,  0, -1, 0,  0, -1, 0,  0, -1, 0,
+    ]);
+
+    const uvs = new Float32Array([
+      0.5, 1,  0, 0,  1, 0,
+      0.5, 1,  0, 0,  1, 0,
+      0, 1,  0, 0,  1, 0,  1, 1,
+      0, 1,  0, 0,  1, 0,  1, 1,
+      0, 0,  0, 1,  1, 1,  1, 0,
+    ]);
+
+    const indices = new Uint16Array([
+      0, 1, 2,
+      3, 4, 5,
+      6, 7, 8,     6, 8, 9,
+      10, 11, 12,  10, 12, 13,
+      14, 15, 16,  14, 16, 17,
+    ]);
+
+    return new Mesh3D({ vertices, normals, uvs, indices, color });
+  }
+
+  /**
+   * Triângulo 3D (placa triangular extrudada com espessura).
+   */
+  static createTriangle(base = 1.5, height = 1.5, thickness = 0.25, color = [1.0, 0.65, 0.15, 1.0]) {
+    return Mesh3D.createPrism(base, height, thickness, color);
+  }
+
+  /**
+   * Círculo 3D (disco sólido com faces superior, inferior e borda).
+   */
+  static createCircle(radius = 1, thickness = 0.18, segments = 24, color = [0.2, 0.85, 0.6, 1.0]) {
+    return Mesh3D.createCylinder(radius, thickness, segments, color);
   }
 
   /**

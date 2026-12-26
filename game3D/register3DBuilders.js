@@ -10,6 +10,9 @@ import { buildLight3D } from "./builders/buildLight3D.js";
 export function register3DBuilders(engine) {
   engine.entityFactory.register("cube3D", buildCube3D);
   engine.entityFactory.register("player3D", buildPlayer3D);
+  engine.entityFactory.register("player3d", buildPlayer3D);
   engine.entityFactory.register("ground3D", buildGround3D);
+  engine.entityFactory.register("ground3d", buildGround3D);
   engine.entityFactory.register("light3D", buildLight3D);
+  engine.entityFactory.register("light3d", buildLight3D);
 }
